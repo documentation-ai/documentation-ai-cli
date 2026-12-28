@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# What the release script hands to npm, rebuilt on every release.
+.npm-package/
+*.log
+.DS_Store
+.env.local
