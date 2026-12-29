@@ -1,6 +1,6 @@
 # dai
 
-Preview and check your [Documentation.AI](https://documentation.ai) documentation from the terminal. Everything runs on your computer: no account, no cloud service.
+Preview and check your [Documentation.AI](https://documentation.ai) documentation from the terminal. Previews and checks run on your computer: no account, no cloud service.
 
 ## Install
 
@@ -22,6 +22,7 @@ dai dev
 | `dai validate [folder]` | Finds what would break when you publish: configuration, pages and API specs |
 | `dai broken-links [folder]` | Finds links, anchors and images that lead nowhere |
 | `dai lint [folder]` | Checks your writing for spelling and style with [Vale](https://vale.sh) |
+| `dai setup [app]` | Connects Claude, ChatGPT, Codex, Cursor or VS Code to Documentation.AI |
 | `dai update` | Updates `dai` to the latest version |
 | `dai version` | Shows the installed version |
 
@@ -84,6 +85,28 @@ They check the pages your site publishes: those in the navigation, hidden pages 
 ```sh
 npx @documentation-ai/cli validate --json
 ```
+
+## Connect your AI agent
+
+`dai setup` connects the agents on your computer to Documentation.AI, so they can write, edit and publish your documentation. Name one to set up only that: `dai setup cursor`.
+
+| App | Name | What it does |
+| --- | --- | --- |
+| Claude Code | `claude-code` | Adds the claude.ai connector, or the MCP server if your account or version can't add connectors from the terminal |
+| Cursor (Grok Build) | `cursor` | Shows how to install the [official plugin](https://cursor.com/marketplace/documentation-ai) |
+| Codex | `codex` | Shows how to install the [official plugin](https://chatgpt.com/plugins/plugin_asdk_app_6adb3cc1852881918af40a4c81a9c271) |
+| VS Code | `vscode` | Adds the MCP server to your user configuration |
+| Claude on the web, desktop and mobile | `claude` | Shows how to add the [official connector](https://claude.ai/directory/connectors/documentation-ai) |
+| ChatGPT | `chatgpt` | Shows how to install the official plugin |
+
+It leaves an existing connection as it is, and you sign in, or sign up, in the browser.
+
+| Option | Description |
+| --- | --- |
+| `--mcp` | Add the MCP server instead of the official plugin or connector (Claude Code, Codex and Cursor) |
+| `--json` | Print the result as JSON |
+
+**For agents:** run `npx @documentation-ai/cli setup <app> --json` with the app you run in. It never asks a question. Pass the `steps` on to the person, and continue with [setup.md](https://documentation.ai/docs/setup.md) once they have signed in.
 
 ## Environment variables
 

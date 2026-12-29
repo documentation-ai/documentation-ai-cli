@@ -1,14 +1,12 @@
-import { execFile } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { promisify } from 'node:util';
 
 import { CLI_NAME, PACKAGE_NAME, getCliVersion } from '../config/brand.js';
 import { getErrorMessage } from '../utils/errors.js';
 import { fetchLatestNpmVersion, isNewerVersion } from '../utils/notifier.js';
+import { runCommand } from '../utils/run-command.js';
 import { bold, formatPath, printError, tone, withProgress } from '../utils/terminal.js';
 
-const execFileAsync = promisify(execFile);
 const LATEST_PACKAGE = `${PACKAGE_NAME}@latest`;
 /** Where pnpm, yarn and bun keep global installs. Unlike npm, they have a package.json there. */
 const GLOBAL_INSTALL_RE = /\/(?:pnpm|yarn)\/(?:data\/)?global\/|\/\.bun\/install\/global\//;
@@ -50,12 +48,8 @@ export interface UpdateCommandOptions {
   runInstall?: (command: string, args: string[]) => Promise<unknown>;
 }
 
-// npm, pnpm and yarn are .cmd files on Windows, which only a shell can start.
-const runInstallCommand = (command: string, args: string[]) =>
-  execFileAsync(command, args, { shell: process.platform === 'win32' });
-
 export async function runUpdateCommand(options: UpdateCommandOptions = {}): Promise<number> {
-  const { fetchImpl, scriptPath = getRunningScriptPath(), runInstall = runInstallCommand } = options;
+  const { fetchImpl, scriptPath = getRunningScriptPath(), runInstall = runCommand } = options;
   const currentVersion = options.currentVersion ?? getCliVersion();
 
   let latestVersion: string;

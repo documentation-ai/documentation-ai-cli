@@ -5,10 +5,12 @@ import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { runBrokenLinksCommand } from './commands/broken-links.js';
 import { runDevCommand } from './commands/dev.js';
 import { runLintCommand } from './commands/lint.js';
+import { runSetupCommand } from './commands/setup.js';
 import { runUpdateCommand } from './commands/update.js';
 import { runValidateCommand } from './commands/validate.js';
 import { runVersionCommand } from './commands/version.js';
 import { CLI_NAME } from './config/brand.js';
+import { AGENT_APPS } from './setup/agent-apps.js';
 import { getErrorMessage } from './utils/errors.js';
 import { printCommandHelp, printHelp } from './utils/help.js';
 import { printError } from './utils/terminal.js';
@@ -34,9 +36,10 @@ type OptionValues = Record<string, any>;
 
 export interface Command {
   summary: string;
-  takesDirectory: boolean;
+  /** What the command takes besides options, as shown in the help. */
+  argument?: string;
   options: Record<string, CommandOption>;
-  run: (directory: string | undefined, values: OptionValues) => number | Promise<number>;
+  run: (argument: string | undefined, values: OptionValues) => number | Promise<number>;
 }
 
 const FILES_OPTION: CommandOption = {
@@ -50,7 +53,7 @@ const OUTPUT_OPTIONS: Record<string, CommandOption> = {
 const COMMANDS: Record<string, Command> = {
   dev: {
     summary: 'Preview your documentation on this computer, live as you edit',
-    takesDirectory: true,
+    argument: 'folder',
     options: {
       port: { type: 'string', short: 'p', value: 'number', description: 'Port to use, or the next free one (default: 3000)' },
       host: { type: 'boolean', description: 'Let other devices on your network open the preview' },
@@ -67,7 +70,7 @@ const COMMANDS: Record<string, Command> = {
   },
   validate: {
     summary: 'Find what would break when you publish: configuration, pages and API specs',
-    takesDirectory: true,
+    argument: 'folder',
     options: {
       files: FILES_OPTION,
       'skip-specs': { type: 'boolean', description: 'Do not check OpenAPI, AsyncAPI and GraphQL specs' },
@@ -78,7 +81,7 @@ const COMMANDS: Record<string, Command> = {
   },
   'broken-links': {
     summary: 'Find links, anchors and images that lead nowhere',
-    takesDirectory: true,
+    argument: 'folder',
     options: {
       files: FILES_OPTION,
       'check-external': { type: 'boolean', description: 'Also open links to other websites' },
@@ -92,7 +95,7 @@ const COMMANDS: Record<string, Command> = {
   },
   lint: {
     summary: 'Check your writing for spelling and style with Vale',
-    takesDirectory: true,
+    argument: 'folder',
     options: {
       files: FILES_OPTION,
       'min-severity': { type: 'string', value: 'level', description: 'Show from suggestion, warning or error (default: suggestion)' },
@@ -103,15 +106,22 @@ const COMMANDS: Record<string, Command> = {
     run: (directory, { 'min-severity': minSeverity, 'fail-on': failOn, ...values }) =>
       runLintCommand(directory, { ...values, minSeverity, failOn }),
   },
+  setup: {
+    summary: 'Connect Claude, ChatGPT, Codex, Cursor or VS Code to Documentation.AI',
+    argument: Object.keys(AGENT_APPS).join('|'),
+    options: {
+      mcp: { type: 'boolean', description: 'Add the MCP server instead of the official plugin or connector' },
+      json: { type: 'boolean', description: 'Print the result as JSON' },
+    },
+    run: (app, values) => runSetupCommand(app, values),
+  },
   update: {
     summary: `Update ${CLI_NAME} to the latest version`,
-    takesDirectory: false,
     options: {},
     run: () => runUpdateCommand(),
   },
   version: {
     summary: 'Show the installed version',
-    takesDirectory: false,
     options: {},
     run: () => runVersionCommand(),
   },
@@ -126,15 +136,15 @@ function parsePort(value: string | undefined): number | undefined {
   return port;
 }
 
-function parseCommandArgs(command: Command, args: string[]): { directory?: string; values: OptionValues } {
+function parseCommandArgs(command: Command, args: string[]): { argument?: string; values: OptionValues } {
   const options: ParseArgsConfig['options'] = { help: { type: 'boolean', short: 'h' } };
   for (const [name, { type, short, ...rest }] of Object.entries(command.options)) {
     options[name] = { type, ...(short && { short }), multiple: 'multiple' in rest && rest.multiple };
   }
   const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
-  const unexpected = positionals[command.takesDirectory ? 1 : 0];
+  const unexpected = positionals[command.argument ? 1 : 0];
   if (unexpected !== undefined) throw new Error(`Unexpected argument "${unexpected}".`);
-  return { directory: positionals[0], values };
+  return { argument: positionals[0], values };
 }
 
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
@@ -152,12 +162,12 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
 
   try {
-    const { directory, values } = parseCommandArgs(command, args);
+    const { argument, values } = parseCommandArgs(command, args);
     if (values.help) {
       printCommandHelp(name, command);
       return EXIT_OK;
     }
-    return await command.run(directory, values);
+    return await command.run(argument, values);
   } catch (error) {
     printError(getErrorMessage(error), `See its options with ${CLI_NAME} ${name} --help`);
     return EXIT_ERROR;
