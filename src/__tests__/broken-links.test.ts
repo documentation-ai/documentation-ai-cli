@@ -409,6 +409,67 @@ Link to anchors: [Expand](#details) [Update](#v12).
     expect(anchorOut.logs.join('\n')).not.toContain('index.mdx:2:');
   });
 
+  it("accepts the site's own path only where a link spells it out", async () => {
+    const dir = makeTempDir();
+    writeFiles(dir, {
+      'documentation.json': {
+        name: 'Subpath',
+        initialRoute: 'intro',
+        navigation: { pages: [{ title: 'Intro', path: 'intro' }, { title: 'Setup', path: 'guides/setup' }] },
+        redirects: [{ source: '/old', destination: '/guides/setup' }],
+      },
+      'intro.mdx': [
+        '<a href="/docs/guides/setup#install">Setup</a>',
+        '<a href="/help/docs/old">Old setup</a>',
+        '<a href="/guides/setup">Setup at the root</a>',
+        '<a href="/docs/guides/setup#gone">Missing heading</a>',
+        '<a href="/docs/missing">Missing page</a>',
+        '',
+        '[Markdown link](/docs/guides/setup)',
+        '',
+        '<Card title="Setup" href="/docs/guides/setup" />',
+        '<Card title="Setup" href="!/docs/guides/setup" />',
+      ].join('\n'),
+      'guides/setup.mdx': '## Install\n\nSteps.\n',
+    });
+
+    const { log, logs } = captureOutput();
+    expect(await runBrokenLinksCommand(dir, { json: true, log })).toBe(1);
+    const report = JSON.parse(logs[0]) as BrokenLinksReport;
+    expect(Object.fromEntries(report.groups.map(({ targetKey, places }) => [targetKey, places.map(({ line }) => line)]))).toEqual({
+      'guides/setup#gone': [4],
+      'docs/missing': [5],
+      'docs/guides/setup': [7, 9],
+    });
+
+    const linksToOut = captureOutput();
+    await runBrokenLinksCommand(dir, { json: true, linksTo: '/guides/setup', log: linksToOut.log });
+    expect(JSON.parse(linksToOut.logs[0]).count).toBe(6);
+  });
+
+  it('checks a raw <a> against the site path that documentation.json declares', async () => {
+    const dir = makeTempDir();
+    writeFiles(dir, {
+      'documentation.json': {
+        name: 'Subpath',
+        url: 'https://acme.example/docs',
+        initialRoute: 'intro',
+        navigation: { pages: [{ title: 'Intro', path: 'intro' }] },
+      },
+      'intro.mdx': [
+        '<a href="/docs">Docs home</a>',
+        '<a href="/docs/intro">Intro</a>',
+        '<a href="/pricing">Another page of the company</a>',
+        '<a href="/docs/missing">Missing page</a>',
+      ].join('\n'),
+    });
+
+    const { log, logs } = captureOutput();
+    expect(await runBrokenLinksCommand(dir, { json: true, log })).toBe(1);
+    const report = JSON.parse(logs[0]) as BrokenLinksReport;
+    expect(report.groups.map(({ targetKey }) => targetKey)).toEqual(['missing']);
+  });
+
   it('reads a page that starts with a byte order mark', async () => {
     const dir = makeTempDir();
     writeFiles(dir, {
@@ -491,6 +552,7 @@ Link to anchors: [Expand](#details) [Update](#v12).
       error: nonStrictOut.error,
     });
     expect(nonStrictCode).toBe(0);
+    expect(nonStrictOut.logs.join('\n')).toContain('No broken links');
 
     const strictOut = captureOutput();
     const strictCode = await runBrokenLinksCommand(unverifiedDir, {
@@ -502,6 +564,8 @@ Link to anchors: [Expand](#details) [Update](#v12).
       error: strictOut.error,
     });
     expect(strictCode).toBe(1);
+    expect(strictOut.logs.join('\n')).toContain('Unchecked links fail with --strict');
+    expect(strictOut.logs.join('\n')).not.toContain('No broken links');
   });
 
   it('blocks SSRF to private/loopback/metadata IPs and redirect-to-private-IP hops', async () => {

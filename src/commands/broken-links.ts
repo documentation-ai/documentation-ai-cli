@@ -233,6 +233,7 @@ async function checkLinks(context: CheckContext, options: BrokenLinksCommandOpti
       { tone: 'warning', count: unverified + notChecked, label: 'unchecked link' },
     ],
     successTitle: 'No broken links',
+    strictFailureTitle: 'Unchecked links fail with --strict',
     scope: [formatCount(summary.filesChecked, 'file'), ...skippedNote].join(', '),
   };
 }

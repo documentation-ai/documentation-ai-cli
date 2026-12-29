@@ -6,13 +6,13 @@
  * *prepends* the subpath to every internal link at render time, so an author
  * writes `/setup` and the site serves `/docs/setup`. Authored paths are
  * therefore already subpath-free and must be compared as written — stripping
- * the base path from them would turn correct links into misses. The base path
- * only appears in absolute URLs that spell out the whole address, which is why
- * it is removed there and nowhere else.
+ * the base path from them would turn correct links into misses. It is removed
+ * only from an address that spells it out: an absolute URL, or `!/path`.
  */
 
 import { normalizePath } from '../helpers/navigation-pages.js';
 import type { IgnoredScheme, LinkLookup, LinkTarget } from './linkCheck.types.js';
+import { followRedirects, toPagePath } from './redirects.js';
 
 const IGNORED_SCHEMES = new Set<string>(['mailto', 'tel', 'javascript', 'data']);
 const SCHEME = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
@@ -46,6 +46,17 @@ function stripBasePath(path: string, basePath: string): string {
   if (path === basePath) return '';
   if (path.startsWith(basePath + '/')) return path.slice(basePath.length + 1);
   return path;
+}
+
+/**
+ * Remove a subpath that documentation.json doesn't declare: leading segments are
+ * dropped until the rest opens a page. A path that never does stays as written.
+ */
+function stripUndeclaredBasePath(path: string, lookup: LinkLookup): string {
+  const segments = path.split('/');
+  const candidates = segments.map((_, index) => segments.slice(index).join('/'));
+  const isPage = (candidate: string) => followRedirects(toPagePath(candidate, lookup), lookup).type === 'resolved';
+  return candidates.find(isPage) ?? candidates.find(lookup.isMaybeApiPage) ?? path;
 }
 
 /**
@@ -114,7 +125,8 @@ export function classifyLink(
     const hostPath = normalizePath(path);
     // Another page of the host: which host serves it is not known here, so it is not checked
     if (isOutsideDocs(hostPath, basePath)) return { type: 'ignored', scheme: 'other' };
-    return { type: 'internal', path: stripBasePath(hostPath, basePath), anchor };
+    const pagePath = basePath ? stripBasePath(hostPath, basePath) : stripUndeclaredBasePath(hostPath, lookup);
+    return { type: 'internal', path: pagePath, anchor };
   }
 
   const { path, anchor } = splitTarget(value);
