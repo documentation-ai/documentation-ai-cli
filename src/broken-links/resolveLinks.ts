@@ -29,13 +29,20 @@ export interface ResolveResult {
 /** A URL with a scheme, a `/path` or an `#anchor`. */
 const COMPLETE_URL = /^([a-z][a-z0-9+-]*:|[/#])/i;
 const EXTERNAL_ASSET = /^(?:[a-z][a-z0-9+.-]+:|\/\/|#)/i;
+/** A path from the root of the host, unlike `//host`. */
+const ROOT_PATH = /^\/(?!\/)/;
+
 /** Scrolls to the top of any page, as browsers define it. */
 const TOP_ANCHOR = 'top';
 
-/** The address a link opens. The site adds https:// to a social link written as a bare domain (`x.com/acme`). */
-export function toAddress({ raw, kind }: ExtractedLink): string {
-  const isBareDomain = kind === 'social-link' && !COMPLETE_URL.test(raw.trim());
-  return isBareDomain ? `https://${raw.trim()}` : raw;
+/**
+ * The address a link opens, as `classifyLink` reads it. The site adds https:// to a social link written as a bare
+ * domain (`x.com/acme`), and leaves a raw `<a>` as written, which is what `!/path` means on any other link.
+ */
+export function toAddress({ raw, kind, component }: ExtractedLink): string {
+  const address = raw.trim();
+  if (kind === 'social-link' && !COMPLETE_URL.test(address)) return `https://${address}`;
+  return component === 'a' && ROOT_PATH.test(address) ? `!${address}` : address;
 }
 
 /** Resolves the links of one page, or of documentation.json. Images are left to `resolveLocalAssets`. */
