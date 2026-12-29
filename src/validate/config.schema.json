@@ -1,0 +1,2960 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://documentation.ai/schemas/documentation.json",
+  "title": "Documentation.AI Configuration",
+  "description": "Configuration schema for Documentation.AI documentation sites. Source of truth: src/helpers/navigation/config.schema.json in DocumentationAI-Backend.",
+  "type": "object",
+  "required": [
+    "name",
+    "navigation"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Site name displayed in browser title, navigation header, and social media previews"
+    },
+    "logo": {
+      "type": "string",
+      "format": "uri-reference",
+      "description": "Single logo used when no theme-specific logo is set. Relative paths are allowed."
+    },
+    "initialRoute": {
+      "type": "string",
+      "description": "Default page path when users visit the root URL. Path to MDX file without .mdx extension"
+    },
+    "template": {
+      "type": "string",
+      "enum": [
+        "classic",
+        "atlas"
+      ],
+      "default": "classic",
+      "description": "Site template that selects the base layout and style"
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Accent override applied on top of the template. Fonts are set with fonts.",
+      "properties": {
+        "primaryColor": {
+          "type": "string",
+          "description": "Accent colour applied to interactive elements."
+        }
+      }
+    },
+    "icons": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Icon settings. A bare icon name such as \"rocket\" is drawn from library; a prefixed name (lucide:, tabler:, tabler-filled:, fa:, fa-solid:, fa-regular:, fa-brands:) or a media library address picks its icon whatever this is set to.",
+      "properties": {
+        "library": {
+          "type": "string",
+          "enum": [
+            "lucide",
+            "fontawesome",
+            "tabler"
+          ],
+          "default": "lucide",
+          "description": "Library for bare icon names. lucide is the default. fontawesome uses Font Awesome Free: a bare name is looked up in solid, then brands, and falls back to Lucide only when Font Awesome has no icon by that name. tabler uses Tabler Icons: a bare name is looked up in outline, then filled, and falls back to Lucide only when Tabler has no icon by that name."
+        }
+      }
+    },
+    "favicon": {
+      "description": "Favicon for browser tabs: an absolute URL or a root-relative path (e.g. /favicon.png), or { \"light\": ..., \"dark\": ... } to give browsers in dark mode their own favicon",
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "uri-reference"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["light", "dark"],
+          "properties": {
+            "light": {
+              "type": "string",
+              "format": "uri-reference",
+              "description": "Favicon when the browser is in light mode, and in browsers that ignore the mode (Firefox)"
+            },
+            "dark": {
+              "type": "string",
+              "format": "uri-reference",
+              "description": "Favicon when the browser is in dark mode"
+            }
+          }
+        }
+      ]
+    },
+    "logo-dark": {
+      "type": "string",
+      "format": "uri-reference",
+      "description": "Main logo displayed in dark theme. Absolute URL or root-relative path. Supports PNG, SVG, WEBP"
+    },
+    "logo-light": {
+      "type": "string",
+      "format": "uri-reference",
+      "description": "Main logo displayed in light theme. Absolute URL or root-relative path"
+    },
+    "logo-small-dark": {
+      "type": "string",
+      "format": "uri-reference",
+      "description": "Small logo for dark theme, shown in the navbar on narrow screens. Not the browser-tab icon (that is favicon). Absolute URL or root-relative path"
+    },
+    "logo-small-light": {
+      "type": "string",
+      "format": "uri-reference",
+      "description": "Small logo for light theme, shown in the navbar on narrow screens. Not the browser-tab icon (that is favicon). Absolute URL or root-relative path"
+    },
+    "logo-href": {
+      "type": "string",
+      "description": "Where the header logo links to: a full URL (https://acme.com) or a page path (/quickstart). Opens in the same tab. Unset, it links to the docs home"
+    },
+    "colors": {
+      "$ref": "#/$defs/colors"
+    },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Page background: a colour per mode and a decoration at the top of the page. In the classic template the colour fills the whole page; in atlas it fills the content card",
+      "properties": {
+        "color": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Background colour for each mode. A mode left out keeps the default",
+          "properties": {
+            "light": {
+              "type": "string",
+              "pattern": "^#([a-fA-F0-9]{6}|[a-fA-F0-9]{3})$",
+              "description": "Background colour in light mode. Hex format"
+            },
+            "dark": {
+              "type": "string",
+              "pattern": "^#([a-fA-F0-9]{6}|[a-fA-F0-9]{3})$",
+              "description": "Background colour in dark mode. Hex format"
+            }
+          }
+        },
+        "decoration": {
+          "type": "string",
+          "enum": ["gradient", "grid", "windows"],
+          "description": "A faint decoration at the top of the page in the brand colour: gradient is a glow, grid adds thin lines, windows adds slanted panes. Omit for none"
+        }
+      }
+    },
+    "appearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The theme readers start in, and whether they can switch it with the theme toggle",
+      "properties": {
+        "default": {
+          "type": "string",
+          "enum": ["system", "light", "dark"],
+          "default": "system",
+          "description": "Default theme: the theme a reader sees until they choose one with the theme toggle. system follows the reader's device. A theme the reader chose wins on later visits, unless strict is true"
+        },
+        "strict": {
+          "type": "boolean",
+          "default": false,
+          "description": "Lock theme: when true and default is light or dark, every reader sees that theme and the theme toggle is hidden. Has no effect when default is system"
+        }
+      }
+    },
+    "fonts": {
+      "$ref": "#/$defs/fonts"
+    },
+    "navbar": {
+      "$ref": "#/$defs/navbar"
+    },
+    "footer": {
+      "$ref": "#/$defs/footer"
+    },
+    "navigation": {
+      "$ref": "#/$defs/navigation"
+    },
+    "hidden": {
+      "$ref": "#/$defs/hidden"
+    },
+    "global": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Navigation shown on every page of the site, in every tab, version and language",
+      "properties": {
+        "anchors": {
+          "type": "array",
+          "description": "Links pinned at the top of the sidebar on every page, under the pickers and above the page groups, in this order",
+          "items": {
+            "$ref": "#/$defs/sidebarAnchor"
+          }
+        }
+      }
+    },
+    "sidebar": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the published site's sidebar displays its pages and groups",
+      "properties": {
+        "title-wrap": {
+          "type": "boolean",
+          "default": true,
+          "description": "When true or omitted, long page titles and group labels wrap onto as many lines as they need. When false, they stay on one line and truncate"
+        }
+      }
+    },
+    "related-pages": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The list of related pages at the foot of each page. Off unless enabled. A page lists its own with a related list in its frontmatter, or hides it with related: false",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, pages list related pages. When false or omitted, no page does"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["automatic", "manual"],
+          "default": "automatic",
+          "description": "automatic: a page without its own related list lists the pages closest in content that the reader can open. manual: only pages with a related list in their frontmatter list related pages"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 5,
+          "description": "How many related pages each page lists, from 1 to 10. Also cuts a page's own related list"
+        }
+      }
+    },
+    "math": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the published site renders math in page content",
+      "properties": {
+        "latex": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, $…$ in text and $$…$$ on their own lines render as math written in LaTeX, with KaTeX, and a literal dollar sign is written \\$. When false or omitted, dollar signs are plain text"
+        }
+      }
+    },
+    "seo": {
+      "$ref": "#/$defs/seo"
+    },
+    "redirects": {
+      "type": "array",
+      "description": "URL redirects. Exact sources are tried first, then partial wildcards, then parameters and wildcards; within each group the first matching redirect in the list wins",
+      "items": {
+        "$ref": "#/$defs/redirect"
+      }
+    },
+    "ai": {
+      "$ref": "#/$defs/ai"
+    },
+    "search": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Settings for the site's search box and the AI assistant's retrieval",
+      "properties": {
+        "strict-dimensions": {
+          "type": "boolean",
+          "description": "When true, the AI assistant only answers from the reader's current product, version and language. When false or omitted, it may fall back to other values and says where the answer came from"
+        },
+        "results-per-query": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 5,
+          "description": "How many results the site's search box shows from the reader's current product, version and language. On sites with dimensions, up to 3 results from other values show below them, unless dimension-filters or strict-dimensions is true"
+        },
+        "dimension-filters": {
+          "type": "boolean",
+          "description": "When true, the site's search box shows Product and Version filters that start at the reader's current page, and searches only the product and version chosen there, with no results from other values. When false or omitted, it searches the reader's current product, version and language"
+        },
+        "placeholder": {
+          "type": "string",
+          "description": "Placeholder text the site's search box and search dialog show before the reader types"
+        },
+        "hidden-pages:searchable": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include pages hidden from the navigation in the search box, the AI assistant, Reader MCP, sitemap.xml, llms.txt and search engines. Off unless set to true; hidden pages never return to the sidebar."
+        }
+      }
+    },
+    "feedback": {
+      "$ref": "#/$defs/feedback"
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "API reference settings",
+      "properties": {
+        "playground": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How the interactive API playground fills its form and sends requests",
+          "properties": {
+            "proxy": {
+              "type": "boolean",
+              "default": true,
+              "description": "When true or omitted, playground requests go through the Documentation.AI proxy. When false, the reader's browser calls the API directly, so the API must allow cross-origin requests (CORS) from the documentation site"
+            },
+            "credentials": {
+              "type": "boolean",
+              "default": false,
+              "description": "When true and proxy is false, browser requests include the reader's cookies and other credentials. The API's CORS response must then allow credentials and name the documentation site's origin exactly. Ignored when proxy is true"
+            },
+            "prefill": {
+              "type": "boolean",
+              "default": true,
+              "description": "Prefill from examples. When true or omitted, the Try it form opens filled with the spec's example values. When false it opens empty, apart from schema defaults; the examples still show on the page, as placeholders and in the example picker. The spec overrides it with x-prefill (true or false) on its root, an operation, a parameter (or its schema) or a top-level request body field"
+            }
+          }
+        }
+      }
+    },
+    "integrations": {
+      "$ref": "#/$defs/integrations"
+    },
+    "customCss": {
+      "type": "array",
+      "description": "Custom CSS files applied to every documentation page. They load after the theme, so their rules win. Entries must be objects; a bare string is skipped at deploy time.",
+      "items": {
+        "type": "object",
+        "required": [
+          "src"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "src": {
+            "type": "string",
+            "description": "A .css file relative to the repository root (e.g. 'styles/brand.css'), or an external https:// URL. Local files are capped at 1 MB each; a missing or oversized file is skipped rather than failing the deploy."
+          }
+        }
+      }
+    },
+    "scripts": {
+      "type": "array",
+      "description": "Custom JavaScript files to load on all documentation pages. Supports local files (.js/.mjs in the repo) and external URLs",
+      "items": {
+        "oneOf": [
+          {
+            "type": "string",
+            "description": "Path or URL (e.g., 'scripts/custom.js')"
+          },
+          {
+            "type": "object",
+            "required": [
+              "src"
+            ],
+            "properties": {
+              "src": {
+                "type": "string",
+                "description": "Path to a local JS file or external URL"
+              },
+              "category": {
+                "type": "string",
+                "description": "Consent category name matching a key in integrations.cookies. Defaults to 'essential' (always loads)."
+              }
+            }
+          }
+        ]
+      }
+    },
+    "auth": {
+      "type": "object",
+      "description": "Site authentication (password, JWT or OAuth). Managed from the Dashboard security settings; edit there rather than by hand",
+      "additionalProperties": true
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Canonical site URL"
+    }
+  },
+  "$defs": {
+    "icon": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "An icon: a name from the site's icons.library (\"rocket\"); a name with a library prefix (\"lucide:rocket\", \"fa:rocket\", \"fa-solid:rocket\", \"fa-regular:bell\", \"fa-brands:github\"); or the address of an .svg, .png or .webp image in the media library. Icons linked from other websites are not drawn. SVG icons take the theme colour."
+    },
+    "httpMethod": {
+      "type": "string",
+      "enum": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "HEAD",
+        "OPTIONS",
+        "TRACE",
+        "WEBHOOK",
+        "WSS",
+        "QUERY",
+        "MUTATION",
+        "SUBSCRIPTION"
+      ],
+      "description": "Sidebar badge for API reference pages: an HTTP method, WSS for a WebSocket channel, or a GraphQL operation kind"
+    },
+    "themeColors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "brand": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Primary brand color for buttons, links, and accents. Hex format"
+        },
+        "heading": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Heading and title text color"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Body text color"
+        }
+      }
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Brand colors configuration",
+      "properties": {
+        "light": {
+          "$ref": "#/$defs/themeColors",
+          "description": "Color scheme for light mode"
+        },
+        "dark": {
+          "$ref": "#/$defs/themeColors",
+          "description": "Color scheme for dark mode"
+        }
+      }
+    },
+    "textFont": {
+      "type": "object",
+      "required": [
+        "family"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "type": "string",
+          "enum": [
+            "Inter",
+            "Roboto",
+            "Open Sans",
+            "Montserrat",
+            "Poppins",
+            "Source Sans 3",
+            "DM Sans",
+            "Playfair Display",
+            "Plus Jakarta Sans",
+            "Geist"
+          ],
+          "description": "One of the text fonts, written exactly as listed"
+        }
+      }
+    },
+    "codeFont": {
+      "type": "object",
+      "required": [
+        "family"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "type": "string",
+          "enum": [
+            "JetBrains Mono",
+            "Roboto Mono",
+            "Source Code Pro",
+            "Fira Code",
+            "Geist Mono"
+          ],
+          "description": "One of the monospace fonts, written exactly as listed"
+        }
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Fonts for the published site, each chosen from a fixed list. A slot left out keeps its default",
+      "properties": {
+        "heading": {
+          "$ref": "#/$defs/textFont",
+          "description": "Font for page titles and headings, written as { \"family\": \"Playfair Display\" }. When omitted, headings use the body font"
+        },
+        "body": {
+          "$ref": "#/$defs/textFont",
+          "description": "Font for all other text (paragraphs, lists, tables, the sidebar and the navbar), written as { \"family\": \"Poppins\" }. Default: Inter"
+        },
+        "code": {
+          "$ref": "#/$defs/codeFont",
+          "description": "Font for code blocks, inline code and keyboard keys, written as { \"family\": \"Fira Code\" }. Default: JetBrains Mono"
+        }
+      }
+    },
+    "linkTarget": {
+      "type": "string",
+      "enum": [
+        "_blank",
+        "_self"
+      ],
+      "description": "Where a link to another site opens: _blank, a new tab (the default when left out), or _self, the same tab"
+    },
+    "sidebarAnchor": {
+      "type": "object",
+      "required": [
+        "title",
+        "href"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Text shown in the anchor's row"
+        },
+        "href": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where the anchor links: a full URL (https://discord.gg/acme, mailto:team@acme.com) or a page path read from the site root (/changelog or changelog)"
+        },
+        "icon": {
+          "$ref": "#/$defs/icon",
+          "description": "Icon in the anchor's tile, which fills with the brand colour on hover. Left out, an open-book icon"
+        },
+        "target": {
+          "$ref": "#/$defs/linkTarget",
+          "description": "_blank opens the anchor in a new tab, _self in the same tab. Left out, links to other sites open in a new tab and this site's pages in the same tab"
+        }
+      }
+    },
+    "navbarLink": {
+      "type": "object",
+      "required": [
+        "title",
+        "link"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display text for the link"
+        },
+        "link": {
+          "type": "string",
+          "description": "Target URL. Supports mailto: and tel: protocols"
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        }
+      }
+    },
+    "footer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Site footer under every page: link columns, social icons and a copyright line. A language entry in navigation can carry its own footer, which replaces this one on that language's pages. Restyle it with Custom CSS through the dai-site-footer classes",
+      "properties": {
+        "links": {
+          "type": "array",
+          "description": "Link columns in display order, each a header over its links; they wrap onto new rows when space runs out",
+          "items": {
+            "$ref": "#/$defs/footerColumn"
+          }
+        },
+        "socials": {
+          "type": "object",
+          "description": "Social links as platform name → URL, shown as icons in the order written. Known platforms: x, github, linkedin, discord, slack, youtube, facebook, instagram, reddit, telegram, medium, bluesky, threads, hacker-news, website, podcast. Any other name shows a generic link icon",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "copyright": {
+          "type": "string",
+          "description": "Plain text shown on one line at the bottom of the footer, e.g. '© 2026 Acme Inc.'. Nothing is formatted, so put links in a column"
+        }
+      }
+    },
+    "footerColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "header": {
+          "type": "string",
+          "description": "Column header title"
+        },
+        "items": {
+          "type": "array",
+          "description": "Links in the column. An href is a full URL, a mailto: or tel: address, a #anchor, or a page on this site such as 'docs/privacy', read from the site root",
+          "items": {
+            "$ref": "#/$defs/footerLink"
+          }
+        }
+      }
+    },
+    "footerLink": {
+      "type": "object",
+      "required": [
+        "label",
+        "href"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Link text"
+        },
+        "href": {
+          "type": "string",
+          "description": "Link destination. Supports mailto: and tel: protocols"
+        }
+      }
+    },
+    "navbarPrimaryAction": {
+      "type": "object",
+      "required": [
+        "title",
+        "link"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Text displayed on the button"
+        },
+        "link": {
+          "type": "string",
+          "description": "Destination URL when clicked"
+        }
+      }
+    },
+    "navbar": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Navbar configuration with action buttons and links",
+      "properties": {
+        "actions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "primary": {
+              "$ref": "#/$defs/navbarPrimaryAction",
+              "description": "Main call-to-action button"
+            },
+            "links": {
+              "type": "array",
+              "description": "Array of secondary navigation links",
+              "items": {
+                "$ref": "#/$defs/navbarLink"
+              }
+            }
+          }
+        }
+      }
+    },
+    "seo": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Search engine optimization settings",
+      "properties": {
+        "robots:index": {
+          "type": "boolean",
+          "default": true,
+          "description": "Allow search engines to index pages"
+        },
+        "robots:follow": {
+          "type": "boolean",
+          "default": true,
+          "description": "Allow search engines to follow links"
+        },
+        "siteUrl": {
+          "type": "string",
+          "description": "Canonical site URL used in metadata and sitemaps"
+        },
+        "siteName": {
+          "type": "string",
+          "description": "Site name for social previews"
+        },
+        "defaultDescription": {
+          "type": "string",
+          "description": "Fallback meta description"
+        },
+        "defaultImage": {
+          "type": "string",
+          "description": "Fallback social preview image URL"
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Site language as a BCP 47 code, e.g. \"es\" or \"es-ES\". Sets <html lang>, the Open Graph locale (unless og:locale is set) and JSON-LD inLanguage. A page's `lang` frontmatter overrides it for that page. Defaults to \"en\""
+        },
+        "jsonld": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Site-wide structured data. Every page gets a generated JSON-LD graph: Organization, WebSite, WebPage, BreadcrumbList (from navigation) and Article. Fields set here override the generated node's fields; false leaves the node out. A page's `jsonld` frontmatter replaces a node of the same @type whole and adds any other type",
+          "properties": {
+            "organization": {
+              "anyOf": [{ "type": "object" }, { "const": false }],
+              "description": "The publisher, e.g. { \"name\", \"legalName\", \"url\", \"logo\", \"sameAs\": [social profile URLs] }. Defaults to the site name, url and light logo. Set \"@id\" to your main website's Organization id to link the docs to it"
+            },
+            "website": {
+              "anyOf": [{ "type": "object" }, { "const": false }],
+              "description": "Extra fields for the WebSite node, e.g. { \"alternateName\" }"
+            },
+            "webpage": {
+              "anyOf": [{ "type": "object" }, { "const": false }],
+              "description": "Extra fields for every page's WebPage node. The page's url, name, description and language always come from the page"
+            },
+            "breadcrumb": {
+              "type": "boolean",
+              "description": "Set false to leave out the BreadcrumbList generated from navigation"
+            },
+            "article": {
+              "anyOf": [{ "type": "object" }, { "const": false }],
+              "description": "Template for every page's article, e.g. { \"@type\": \"TechArticle\" }. The page's headline, description, image, dates and url always come from the page"
+            },
+            "extra": {
+              "type": "array",
+              "items": { "type": "object" },
+              "description": "Additional schema.org nodes added to every page's graph, e.g. a SoftwareApplication"
+            }
+          }
+        },
+        "og:type": {
+          "type": "string",
+          "description": "Open Graph type"
+        },
+        "og:locale": {
+          "type": "string",
+          "description": "Open Graph locale"
+        },
+        "twitter:card": {
+          "type": "string",
+          "description": "Twitter card type"
+        },
+        "twitter:site": {
+          "type": "string",
+          "description": "Twitter @site handle"
+        },
+        "twitter:creator": {
+          "type": "string",
+          "description": "Twitter @creator handle"
+        },
+        "robots:enabled": {
+          "type": "boolean",
+          "description": "Serve robots.txt"
+        },
+        "robots:url": {
+          "type": "string",
+          "description": "Custom robots.txt URL"
+        },
+        "sitemap:enabled": {
+          "type": "boolean",
+          "description": "Serve sitemap.xml"
+        },
+        "sitemap:url": {
+          "type": "string",
+          "description": "Custom sitemap URL"
+        },
+        "llms-txt:enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Serve llms.txt for AI crawlers"
+        },
+        "llms-full-txt:enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Serve llms-full.txt, every public page in full as Markdown. Off unless set to true; needs llms.txt on."
+        },
+        "skill-md:enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Serve skill.md, the Agent Skills index and the agent card for AI agents. Off unless set to true. skill.md is written from the public pages a few minutes after each publish, on the Standard plan and above."
+        }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "AI assistant and page action configuration",
+      "properties": {
+        "ai-assistant:enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable or disable the AI assistant chat widget"
+        },
+        "ai-assistant:mode": {
+          "type": "string",
+          "enum": [
+            "default",
+            "floating"
+          ],
+          "default": "default",
+          "description": "Deprecated alias of ai-assistant:style"
+        },
+        "ai-assistant:position": {
+          "type": "string",
+          "enum": [
+            "default",
+            "bottom-spaced"
+          ],
+          "default": "default",
+          "description": "Position adjustment for the floating AI assistant. 'bottom-spaced' adds extra bottom margin to avoid overlapping third-party chat widgets"
+        },
+        "page-actions": {
+          "type": "array",
+          "description": "Actions available on each documentation page. Options: 'copy' (copy page content), 'view' (view source), 'claude', 'chatgpt', 'perplexity', 'grok' (open in AI chat), 'mcp' (Model Context Protocol), 'download-spec' (download the OpenAPI or AsyncAPI spec, on API pages only; off unless listed)",
+          "items": {
+            "type": "string",
+            "enum": [
+              "copy",
+              "view",
+              "claude",
+              "chatgpt",
+              "perplexity",
+              "grok",
+              "mcp",
+              "download-spec"
+            ]
+          }
+        },
+        "ai-assistant:style": {
+          "type": "string",
+          "enum": [
+            "default",
+            "floating"
+          ],
+          "default": "default",
+          "description": "Display style. 'default' opens as a side panel, 'floating' opens as a chat bubble popup"
+        },
+        "ai-assistant:default-open": {
+          "type": "boolean",
+          "default": false,
+          "description": "Open the assistant panel on page load"
+        },
+        "ai-assistant:captcha-enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Bot protection: every question to the docs site's AI assistant needs an invisible captcha check (Cloudflare Turnstile). Set it in the dashboard under Settings > AI Assistant > Bot Protection, which replaces this value when the site is published"
+        },
+        "ai-assistant:starter-questions": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "description": "Up to three suggested questions shown before the first message"
+        },
+        "ai-assistant:placeholder": {
+          "type": "string",
+          "description": "Placeholder text the Ask AI bar and the assistant's chat box show before the reader types"
+        }
+      }
+    },
+    "feedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Feedback widget configuration for documentation pages",
+      "properties": {
+        "reactions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show thumbs up/down reaction buttons on pages"
+        },
+        "survey": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show contextual survey prompt after a reaction"
+        },
+        "github-issues": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show 'Raise an issue' link on pages. Requires github-repo to be set"
+        },
+        "github-repo": {
+          "type": "string",
+          "description": "Public GitHub repository URL for issue creation (e.g., 'https://github.com/org/repo'). Required when github-issues is true"
+        }
+      }
+    },
+    "integrations": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Third-party analytics, session replay, and chat widget integrations. Each key is a provider name containing its required configuration fields",
+      "properties": {
+        "ga4": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Google Analytics 4",
+          "properties": {
+            "measurementId": {
+              "type": "string",
+              "description": "GA4 Measurement ID (e.g., 'G-XXXXXXXXXX')"
+            }
+          },
+          "required": [
+            "measurementId"
+          ]
+        },
+        "gtm": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Google Tag Manager",
+          "properties": {
+            "tagId": {
+              "type": "string",
+              "description": "GTM Container ID (e.g., 'GTM-XXXXXXX')"
+            }
+          },
+          "required": [
+            "tagId"
+          ]
+        },
+        "posthog": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "PostHog product analytics",
+          "properties": {
+            "apiKey": {
+              "type": "string",
+              "description": "PostHog project API key"
+            },
+            "apiHost": {
+              "type": "string",
+              "description": "PostHog API host. Defaults to 'https://us.i.posthog.com'"
+            }
+          },
+          "required": [
+            "apiKey"
+          ]
+        },
+        "mixpanel": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Mixpanel analytics",
+          "properties": {
+            "projectToken": {
+              "type": "string",
+              "description": "Mixpanel project token"
+            }
+          },
+          "required": [
+            "projectToken"
+          ]
+        },
+        "amplitude": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Amplitude analytics",
+          "properties": {
+            "apiKey": {
+              "type": "string",
+              "description": "Amplitude API key"
+            }
+          },
+          "required": [
+            "apiKey"
+          ]
+        },
+        "segment": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Segment CDP",
+          "properties": {
+            "writeKey": {
+              "type": "string",
+              "description": "Segment write key"
+            }
+          },
+          "required": [
+            "writeKey"
+          ]
+        },
+        "hotjar": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Hotjar behavior analytics",
+          "properties": {
+            "hjid": {
+              "type": "string",
+              "description": "Hotjar Site ID"
+            }
+          },
+          "required": [
+            "hjid"
+          ]
+        },
+        "clarity": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Microsoft Clarity session replay",
+          "properties": {
+            "projectId": {
+              "type": "string",
+              "description": "Clarity project ID"
+            }
+          },
+          "required": [
+            "projectId"
+          ]
+        },
+        "plausible": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Plausible privacy-friendly analytics",
+          "properties": {
+            "domain": {
+              "type": "string",
+              "description": "Site domain registered in Plausible"
+            },
+            "server": {
+              "type": "string",
+              "description": "Custom Plausible server hostname. Defaults to 'plausible.io'"
+            }
+          },
+          "required": [
+            "domain"
+          ]
+        },
+        "fathom": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Fathom privacy-first analytics",
+          "properties": {
+            "siteId": {
+              "type": "string",
+              "description": "Fathom site ID"
+            }
+          },
+          "required": [
+            "siteId"
+          ]
+        },
+        "pirsch": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Pirsch privacy-friendly analytics",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Pirsch identification code"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        },
+        "heap": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Heap digital insights",
+          "properties": {
+            "envId": {
+              "type": "string",
+              "description": "Heap environment ID"
+            }
+          },
+          "required": [
+            "envId"
+          ]
+        },
+        "logrocket": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "LogRocket session replay",
+          "properties": {
+            "appId": {
+              "type": "string",
+              "description": "LogRocket app ID (e.g., 'org/app-name')"
+            }
+          },
+          "required": [
+            "appId"
+          ]
+        },
+        "clearbit": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Clearbit data enrichment",
+          "properties": {
+            "publicKey": {
+              "type": "string",
+              "description": "Clearbit public key"
+            }
+          },
+          "required": [
+            "publicKey"
+          ]
+        },
+        "hightouch": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Hightouch Events CDP",
+          "properties": {
+            "writeKey": {
+              "type": "string",
+              "description": "Hightouch write key"
+            },
+            "apiHost": {
+              "type": "string",
+              "description": "Hightouch API host. Defaults to 'us-east-1.hightouch-events.com'"
+            }
+          },
+          "required": [
+            "writeKey"
+          ]
+        },
+        "intercom": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Intercom live chat widget",
+          "properties": {
+            "appId": {
+              "type": "string",
+              "description": "Intercom app/workspace ID"
+            }
+          },
+          "required": [
+            "appId"
+          ]
+        },
+        "crisp": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Crisp live chat widget",
+          "properties": {
+            "websiteId": {
+              "type": "string",
+              "description": "Crisp website ID"
+            }
+          },
+          "required": [
+            "websiteId"
+          ]
+        },
+        "cookies": {
+          "type": "object",
+          "description": "Cookie consent configuration. Each key is a consent category name, and its value defines the cookie/localStorage key-value pair to check for consent. Scripts and integrations assigned to a category only load when the matching value is found in the browser.",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "key",
+              "value"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "Cookie or localStorage key to check"
+              },
+              "value": {
+                "type": "string",
+                "description": "Substring to match in the stored value"
+              }
+            }
+          }
+        },
+        "telemetry": {
+          "type": "object",
+          "description": "Controls built-in page view analytics (Documentation.ai telemetry)",
+          "properties": {
+            "enabled": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "Set to 'false' to disable page view tracking. Defaults to enabled."
+            },
+            "category": {
+              "type": "string",
+              "description": "Consent category for telemetry. Defaults to 'analytics'."
+            }
+          }
+        }
+      }
+    },
+    "redirect": {
+      "type": "object",
+      "required": [
+        "source",
+        "destination"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "Incoming path to match, starting with /. A dynamic redirect matches many paths: :name is a parameter (one segment, /docs/:slug), :name* is a wildcard (any number of segments, none included, /beta/:slug*), and * inside a segment is a partial wildcard (any text in that segment, /articles/concepts-*). At most one * per source; no query or anchor"
+        },
+        "destination": {
+          "type": "string",
+          "description": "Path or full URL to redirect to. Can use the source's :name, :name* and *, which take what they matched: /v2/:slug*, /new/article-*. May end in a query or anchor"
+        },
+        "statusCode": {
+          "type": "integer",
+          "enum": [
+            301,
+            302,
+            307,
+            308
+          ],
+          "default": 308,
+          "description": "HTTP status code for the redirect"
+        }
+      }
+    },
+    "page": {
+      "type": "object",
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "Individual documentation page",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display name shown in navigation and browser title"
+        },
+        "path": {
+          "type": "string",
+          "description": "Relative path to MDX file without .mdx extension"
+        },
+        "href": {
+          "type": "string",
+          "format": "uri-reference",
+          "description": "A page of this site (\"/guides/intro\") or another site's URL, for a link. Use instead of path"
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "method": {
+          "$ref": "#/$defs/httpMethod"
+        },
+        "tags": {
+          "type": "string",
+          "description": "Categorization tags for organizing related content"
+        },
+        "badge": {
+          "type": "string",
+          "description": "Short badge displayed next to the page title in the sidebar (e.g., 'New', 'Beta', 'Deprecated'). Only include when needed"
+        },
+        "show-sidebar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Controls left sidebar visibility. Set to false to hide the sidebar and expand content to full width. Omit or set true for default behavior"
+        },
+        "show-toc": {
+          "type": "boolean",
+          "default": true,
+          "description": "Controls right-side Table of Contents panel visibility. Set to false to hide the TOC. Omit or set true for default behavior"
+        },
+        "show-parent-label": {
+          "type": "boolean",
+          "default": true,
+          "description": "Controls group/parent name label above the page title. Set to false to hide it. Omit or set true for default behavior"
+        },
+        "content-width": {
+          "type": "string",
+          "enum": [
+            "narrow",
+            "normal",
+            "wide"
+          ],
+          "default": "normal",
+          "description": "Controls the max-width of the content area. 'narrow' for focused reading, 'normal' for standard layout, 'wide' for full-width content. Omit for default 'normal'"
+        },
+        "searchable": {
+          "type": "boolean",
+          "const": false,
+          "description": "Keep this page out of site search, the AI Assistant and Reader MCP. Its place in the navigation or hidden.pages, sitemap.xml, llms.txt and search engines is unaffected. Only false is allowed"
+        },
+        "public": {
+          "type": "boolean",
+          "description": "Controls visibility in partial authentication mode"
+        },
+        "access-roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Array of role names controlling access with JWT or OAuth authentication. Only users whose token contains at least one matching role can view this page. Inherits from nearest parent if not set"
+        },
+        "openapi": {
+          "type": "string",
+          "description": "Connects a specific OpenAPI endpoint to this page. Format: 'filepath METHOD /endpoint' (e.g., 'api-reference/openapi.yaml GET /users/{id}')"
+        },
+        "openapi-mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "custom"
+          ],
+          "default": "auto",
+          "description": "Controls content injection when using page-level openapi. 'auto' injects full documentation, 'custom' injects only playground and examples"
+        },
+        "show-page-navigation": {
+          "type": "boolean",
+          "default": true,
+          "description": "Controls the previous/next page links at the bottom. Omit or set true for default behavior"
+        },
+        "ask-feedback": {
+          "type": "boolean",
+          "default": true,
+          "description": "Controls the \"Was this helpful?\" feedback widget. Omit or set true for default behavior"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "path"
+          ]
+        },
+        {
+          "required": [
+            "href"
+          ]
+        }
+      ]
+    },
+    "nestedGroup": {
+      "type": "object",
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false,
+      "description": "Nested group within a pages array",
+      "properties": {
+        "group": {
+          "type": "string",
+          "description": "Display name shown in the sidebar navigation"
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "expandable": {
+          "type": "boolean",
+          "default": true,
+          "description": "When true, renders as an accordion that users can expand/collapse. When false, pages display inline with normal group styling, making pages and groups visually co-exist without accordion behavior."
+        },
+        "openapi": {
+          "type": "string",
+          "description": "OpenAPI spec for auto-generated API pages: a repo-relative path (e.g. 'api-reference/openapi.yaml') or an http(s) URL"
+        },
+        "hidden-apis": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Array of API endpoints to exclude from auto-generation. Format: 'METHOD /path' (e.g., ['DELETE /users/{id}', 'POST /admin/reset'])"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pageItem"
+          }
+        },
+        "public": {
+          "type": "boolean",
+          "description": "Controls visibility in partial authentication mode"
+        },
+        "access-roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Array of role names controlling access with JWT or OAuth authentication. Inherits from nearest parent if not set"
+        },
+        "path": {
+          "type": "string",
+          "description": "The group's own content page (path without .mdx)"
+        },
+        "href": {
+          "type": "string",
+          "format": "uri",
+          "description": "External link for the group header"
+        },
+        "openapi-output": {
+          "type": "string",
+          "description": "Folder for pages generated from a URL spec (default 'api-reference'). Ignored for repo-relative specs"
+        },
+        "asyncapi": {
+          "$ref": "#/$defs/asyncapiSpec"
+        },
+        "asyncapi-output": {
+          "$ref": "#/$defs/asyncapiOutput"
+        },
+        "hidden-channels": {
+          "$ref": "#/$defs/hiddenChannels"
+        },
+        "graphql": {
+          "$ref": "#/$defs/graphqlSchema"
+        },
+        "graphql-output": {
+          "$ref": "#/$defs/graphqlOutput"
+        },
+        "graphql-endpoint": {
+          "$ref": "#/$defs/graphqlEndpoint"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "pages"
+          ]
+        },
+        {
+          "required": [
+            "openapi"
+          ]
+        },
+        {
+          "required": [
+            "asyncapi"
+          ]
+        },
+        {
+          "required": [
+            "graphql"
+          ]
+        }
+      ]
+    },
+    "asyncapiSpec": {
+      "type": "string",
+      "description": "AsyncAPI 3.0 spec for auto-generated channel pages: a repo-relative path (e.g. 'api-reference/asyncapi.yaml') or an http(s) URL"
+    },
+    "asyncapiOutput": {
+      "type": "string",
+      "description": "Folder for pages generated from a URL spec (default 'asyncapi-reference'). Ignored for repo-relative specs"
+    },
+    "hiddenChannels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Channel ids to leave out of the generated pages (e.g. ['internalStatus'])"
+    },
+    "graphqlSchema": {
+      "type": "string",
+      "description": "GraphQL schema (SDL) for auto-generated query, mutation, subscription and type pages: a repo-relative path (e.g. 'api-reference/schema.graphql') or an http(s) URL"
+    },
+    "graphqlOutput": {
+      "type": "string",
+      "description": "Folder for pages generated from a URL schema (default 'graphql-reference'). Ignored for repo-relative schemas"
+    },
+    "graphqlEndpoint": {
+      "type": "string",
+      "format": "uri",
+      "description": "The GraphQL API's address, used in code examples and Try it (e.g. 'https://api.example.com/graphql')"
+    },
+    "hidden": {
+      "type": "object",
+      "properties": {
+        "pages": {
+          "$ref": "#/$defs/hiddenPages"
+        }
+      },
+      "additionalProperties": false,
+      "description": "What the site serves but leaves out of the sidebar. Holds pages for now"
+    },
+    "hiddenPages": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/$defs/page"
+          },
+          {
+            "required": [
+              "path"
+            ]
+          }
+        ]
+      },
+      "description": "Pages that open at their URL but never show in the sidebar; groups, page groups and links stay in the navigation. They open with the site's default product, version and language. They stay out of search, the assistant, sitemap.xml and llms.txt unless search hidden-pages:searchable is on. A page also listed in the navigation is shown"
+    },
+    "pageItem": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/page"
+        },
+        {
+          "$ref": "#/$defs/nestedGroup"
+        }
+      ],
+      "description": "A page or nested group in a pages array"
+    },
+    "group": {
+      "type": "object",
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false,
+      "description": "Content group organizing related pages",
+      "properties": {
+        "group": {
+          "type": "string",
+          "description": "Display name shown in the sidebar navigation"
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "expandable": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, readers can collapse this top-level group: it shows an arrow and starts open. When false or left out, the group is a fixed section heading with its pages always shown."
+        },
+        "openapi": {
+          "type": "string",
+          "description": "OpenAPI spec for auto-generated API pages: a repo-relative path (e.g. 'api-reference/openapi.yaml') or an http(s) URL"
+        },
+        "hidden-apis": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Array of API endpoints to exclude from auto-generation. Format: 'METHOD /path' (e.g., ['DELETE /users/{id}', 'POST /admin/reset'])"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pageItem"
+          }
+        },
+        "public": {
+          "type": "boolean",
+          "description": "Controls visibility in partial authentication mode"
+        },
+        "access-roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Array of role names controlling access with JWT or OAuth authentication. Inherits from nearest parent if not set"
+        },
+        "path": {
+          "type": "string",
+          "description": "The group's own content page (path without .mdx)"
+        },
+        "href": {
+          "type": "string",
+          "format": "uri",
+          "description": "External link for the group header"
+        },
+        "asyncapi": {
+          "$ref": "#/$defs/asyncapiSpec"
+        },
+        "asyncapi-output": {
+          "$ref": "#/$defs/asyncapiOutput"
+        },
+        "hidden-channels": {
+          "$ref": "#/$defs/hiddenChannels"
+        },
+        "graphql": {
+          "$ref": "#/$defs/graphqlSchema"
+        },
+        "graphql-output": {
+          "$ref": "#/$defs/graphqlOutput"
+        },
+        "graphql-endpoint": {
+          "$ref": "#/$defs/graphqlEndpoint"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "pages"
+          ]
+        },
+        {
+          "required": [
+            "openapi"
+          ]
+        },
+        {
+          "required": [
+            "asyncapi"
+          ]
+        },
+        {
+          "required": [
+            "graphql"
+          ]
+        }
+      ]
+    },
+    "dropdownBase": {
+      "type": "object",
+      "properties": {
+        "dropdown": {
+          "type": "string",
+          "description": "Display name for the dropdown shown in the sidebar"
+        },
+        "icon": {
+          "$ref": "#/$defs/icon"
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional descriptive text shown below the dropdown title"
+        },
+        "public": {
+          "type": "boolean",
+          "description": "Controls visibility in partial authentication mode"
+        },
+        "access-roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Array of role names controlling access with JWT or OAuth authentication. Inherits from nearest parent if not set"
+        }
+      },
+      "required": [
+        "dropdown"
+      ]
+    },
+    "dropdown": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/dropdownBase"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dropdown": {
+                  "type": "string"
+                },
+                "icon": {
+                  "$ref": "#/$defs/icon"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "public": {
+                  "type": "boolean"
+                },
+                "access-roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tabs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/tab"
+                  }
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The container's own content page (path without .mdx)"
+                }
+              },
+              "required": [
+                "dropdown",
+                "tabs"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dropdown": {
+                  "type": "string"
+                },
+                "icon": {
+                  "$ref": "#/$defs/icon"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "public": {
+                  "type": "boolean"
+                },
+                "access-roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "dropdowns": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/dropdown"
+                  }
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The container's own content page (path without .mdx)"
+                }
+              },
+              "required": [
+                "dropdown",
+                "dropdowns"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dropdown": {
+                  "type": "string"
+                },
+                "icon": {
+                  "$ref": "#/$defs/icon"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "public": {
+                  "type": "boolean"
+                },
+                "access-roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/group"
+                  }
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The container's own content page (path without .mdx)"
+                }
+              },
+              "required": [
+                "dropdown",
+                "groups"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dropdown": {
+                  "type": "string"
+                },
+                "icon": {
+                  "$ref": "#/$defs/icon"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "public": {
+                  "type": "boolean"
+                },
+                "access-roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "pages": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/pageItem"
+                  }
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The container's own content page (path without .mdx)"
+                }
+              },
+              "required": [
+                "dropdown",
+                "pages"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dropdown": {
+                  "type": "string"
+                },
+                "icon": {
+                  "$ref": "#/$defs/icon"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "public": {
+                  "type": "boolean"
+                },
+                "access-roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "href": {
+                  "type": "string",
+                  "format": "uri-reference",
+                  "description": "A page of this site (\"/status\") or another site's URL, for a dropdown that links instead of holding pages"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The container's own content page (path without .mdx)"
+                }
+              },
+              "required": [
+                "dropdown",
+                "href"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dropdown": {
+                  "type": "string"
+                },
+                "icon": {
+                  "$ref": "#/$defs/icon"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "public": {
+                  "type": "boolean"
+                },
+                "access-roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "menus": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/menu"
+                  }
+                },
+                "path": {
+                  "type": "string",
+                  "description": "The container's own content page (path without .mdx)"
+                }
+              },
+              "required": [
+                "dropdown",
+                "menus"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "tab": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tab": {
+              "type": "string",
+              "description": "Display name for the tab shown in the navigation bar"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "dropdowns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dropdown"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "tab",
+            "dropdowns"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tab": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/group"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "tab",
+            "groups"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tab": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/pageItem"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "tab",
+            "pages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tab": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "href": {
+              "type": "string",
+              "format": "uri-reference",
+              "description": "A page of this site (\"/changelog\") or another site's URL, for a tab that links instead of holding pages"
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "tab",
+            "href"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tab": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "menus": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/menu"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "tab",
+            "menus"
+          ]
+        }
+      ]
+    },
+    "language": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "language": {
+              "type": "string",
+              "description": "Display name for the language"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "footer": {
+              "$ref": "#/$defs/footer",
+              "description": "This language's own footer. It replaces the top-level footer on this entry's pages; {} shows no footer"
+            },
+            "tabs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tab"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "language",
+            "tabs"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "language": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "footer": {
+              "$ref": "#/$defs/footer",
+              "description": "This language's own footer. It replaces the top-level footer on this entry's pages; {} shows no footer"
+            },
+            "dropdowns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dropdown"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "language",
+            "dropdowns"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "language": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "footer": {
+              "$ref": "#/$defs/footer",
+              "description": "This language's own footer. It replaces the top-level footer on this entry's pages; {} shows no footer"
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/group"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "language",
+            "groups"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "language": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "footer": {
+              "$ref": "#/$defs/footer",
+              "description": "This language's own footer. It replaces the top-level footer on this entry's pages; {} shows no footer"
+            },
+            "pages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/pageItem"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "language",
+            "pages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "language": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "footer": {
+              "$ref": "#/$defs/footer",
+              "description": "This language's own footer. It replaces the top-level footer on this entry's pages; {} shows no footer"
+            },
+            "menus": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/menu"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "language",
+            "menus"
+          ]
+        }
+      ]
+    },
+    "version": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string",
+              "description": "Display name for the version"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "languages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/language"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "version",
+            "languages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tabs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tab"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "version",
+            "tabs"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "dropdowns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dropdown"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "version",
+            "dropdowns"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/group"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "version",
+            "groups"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/pageItem"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "version",
+            "pages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "menus": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/menu"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "version",
+            "menus"
+          ]
+        }
+      ]
+    },
+    "product": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "product": {
+              "type": "string",
+              "description": "Display name for the product"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "versions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/version"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "product",
+            "versions"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "languages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/language"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "product",
+            "languages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "tabs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tab"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "product",
+            "tabs"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "dropdowns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dropdown"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "product",
+            "dropdowns"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/group"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "product",
+            "groups"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/pageItem"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "product",
+            "pages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "menus": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/menu"
+              }
+            },
+            "path": {
+              "type": "string",
+              "description": "The container's own content page (path without .mdx)"
+            }
+          },
+          "required": [
+            "product",
+            "menus"
+          ]
+        }
+      ]
+    },
+    "navigation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Navigation starting with products dimension",
+          "properties": {
+            "products": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/product"
+              }
+            }
+          },
+          "required": [
+            "products"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Navigation starting with versions dimension",
+          "properties": {
+            "versions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/version"
+              }
+            }
+          },
+          "required": [
+            "versions"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Navigation starting with languages dimension",
+          "properties": {
+            "languages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/language"
+              }
+            }
+          },
+          "required": [
+            "languages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Navigation starting with tabs (no dimensions)",
+          "properties": {
+            "tabs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/tab"
+              }
+            }
+          },
+          "required": [
+            "tabs"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Navigation starting with dropdowns (no dimensions)",
+          "properties": {
+            "dropdowns": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dropdown"
+              }
+            }
+          },
+          "required": [
+            "dropdowns"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Navigation starting with groups (no dimensions)",
+          "properties": {
+            "groups": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/group"
+              }
+            }
+          },
+          "required": [
+            "groups"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Navigation starting with pages (no dimensions)",
+          "properties": {
+            "pages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/pageItem"
+              }
+            }
+          },
+          "required": [
+            "pages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Navigation starting with groups (no dimensions)",
+          "properties": {
+            "menus": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/menu"
+              }
+            }
+          },
+          "required": [
+            "menus"
+          ]
+        }
+      ]
+    },
+    "menu": {
+      "description": "Hierarchical menu container",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "menu": {
+              "type": "string",
+              "description": "Display name for the menu"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "description": {
+              "type": "string",
+              "description": "Tooltip/help text shown for the menu"
+            },
+            "path": {
+              "type": "string",
+              "description": "The menu's own content page (path without .mdx)"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/group"
+              }
+            }
+          },
+          "required": [
+            "menu",
+            "groups"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "menu": {
+              "type": "string",
+              "description": "Display name for the menu"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "description": {
+              "type": "string",
+              "description": "Tooltip/help text shown for the menu"
+            },
+            "path": {
+              "type": "string",
+              "description": "The menu's own content page (path without .mdx)"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "pages": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/pageItem"
+              }
+            }
+          },
+          "required": [
+            "menu",
+            "pages"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "menu": {
+              "type": "string",
+              "description": "Display name for the menu"
+            },
+            "icon": {
+              "$ref": "#/$defs/icon"
+            },
+            "description": {
+              "type": "string",
+              "description": "Tooltip/help text shown for the menu"
+            },
+            "path": {
+              "type": "string",
+              "description": "The menu's own content page (path without .mdx)"
+            },
+            "public": {
+              "type": "boolean"
+            },
+            "access-roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "href": {
+              "type": "string",
+              "format": "uri-reference",
+              "description": "A page of this site (\"/help\") or another site's URL, for a menu that links instead of holding pages"
+            }
+          },
+          "required": [
+            "menu",
+            "href"
+          ]
+        }
+      ]
+    }
+  }
+}

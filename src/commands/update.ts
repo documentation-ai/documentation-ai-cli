@@ -1,21 +1,33 @@
 import { execFile } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
+import path from 'node:path';
 import { promisify } from 'node:util';
 
-import {
-  ensureClient,
-  fetchManifest,
-  getInstalledClientVersion,
-  type ClientManifest,
-} from '../client/client-manager.js';
 import { CLI_NAME, PACKAGE_NAME, getCliVersion } from '../config/brand.js';
+import { getErrorMessage } from '../utils/errors.js';
 import { fetchLatestNpmVersion, isNewerVersion } from '../utils/notifier.js';
+import { bold, formatPath, printError, tone, withProgress } from '../utils/terminal.js';
 
 const execFileAsync = promisify(execFile);
+const LATEST_PACKAGE = `${PACKAGE_NAME}@latest`;
+/** Where pnpm, yarn and bun keep global installs. Unlike npm, they have a package.json there. */
+const GLOBAL_INSTALL_RE = /\/(?:pnpm|yarn)\/(?:data\/)?global\/|\/\.bun\/install\/global\//;
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
-export function detectPackageManager(scriptPath: string | undefined = process.argv[1]): PackageManager | null {
-  if (!scriptPath) return null;
+const GLOBAL_INSTALL_ARGS: Record<PackageManager, string[]> = {
+  npm: ['install', '-g', LATEST_PACKAGE],
+  pnpm: ['add', '-g', LATEST_PACKAGE],
+  yarn: ['global', 'add', LATEST_PACKAGE],
+  bun: ['add', '-g', LATEST_PACKAGE],
+};
+
+/** The CLI's real file: a global install runs it through a symlink in the bin folder, which names no package manager. */
+function getRunningScriptPath(): string {
+  return process.argv[1] ? realpathSync(process.argv[1]) : '';
+}
+
+export function detectPackageManager(scriptPath: string): PackageManager | null {
   const normalized = scriptPath.replace(/\\/g, '/').toLowerCase();
   if (normalized.includes('/pnpm/') || normalized.includes('/.pnpm/')) return 'pnpm';
   if (normalized.includes('/yarn/') || normalized.includes('/.yarn/')) return 'yarn';
@@ -24,132 +36,59 @@ export function detectPackageManager(scriptPath: string | undefined = process.ar
   return null;
 }
 
-export function getGlobalInstallCommand(
-  pm: PackageManager,
-  packageName: string = PACKAGE_NAME,
-): { command: string; args: string[]; display: string } {
-  switch (pm) {
-    case 'pnpm':
-      return {
-        command: 'pnpm',
-        args: ['add', '-g', `${packageName}@latest`],
-        display: `pnpm add -g ${packageName}@latest`,
-      };
-    case 'yarn':
-      return {
-        command: 'yarn',
-        args: ['global', 'add', `${packageName}@latest`],
-        display: `yarn global add ${packageName}@latest`,
-      };
-    case 'bun':
-      return {
-        command: 'bun',
-        args: ['add', '-g', `${packageName}@latest`],
-        display: `bun add -g ${packageName}@latest`,
-      };
-    case 'npm':
-    default:
-      return {
-        command: 'npm',
-        args: ['install', '-g', `${packageName}@latest`],
-        display: `npm install -g ${packageName}@latest`,
-      };
-  }
+/** The project whose dependency this CLI is, or null when it is installed globally. */
+export function findOwningProject(scriptPath: string): string | null {
+  if (GLOBAL_INSTALL_RE.test(scriptPath.replace(/\\/g, '/'))) return null;
+  const [installDir, ...rest] = scriptPath.split(`${path.sep}node_modules${path.sep}`);
+  return rest.length > 0 && existsSync(path.join(installDir, 'package.json')) ? installDir : null;
 }
 
 export interface UpdateCommandOptions {
-  env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
   scriptPath?: string;
   currentVersion?: string;
-  runInstall?: (command: string, args: string[]) => Promise<void>;
-  log?: (message: string) => void;
-  error?: (message: string) => void;
+  runInstall?: (command: string, args: string[]) => Promise<unknown>;
 }
 
+// npm, pnpm and yarn are .cmd files on Windows, which only a shell can start.
+const runInstallCommand = (command: string, args: string[]) =>
+  execFileAsync(command, args, { shell: process.platform === 'win32' });
+
 export async function runUpdateCommand(options: UpdateCommandOptions = {}): Promise<number> {
-  const env = options.env ?? process.env;
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const currentCliVersion = options.currentVersion ?? getCliVersion();
-  const installedClientVersion = getInstalledClientVersion(env);
-  const log = options.log ?? ((msg: string) => console.log(msg));
-  const error = options.error ?? ((msg: string) => console.error(msg));
-  const runInstall =
-    options.runInstall ??
-    (async (command: string, args: string[]) => {
-      await execFileAsync(command, args);
-    });
+  const { fetchImpl, scriptPath = getRunningScriptPath(), runInstall = runInstallCommand } = options;
+  const currentVersion = options.currentVersion ?? getCliVersion();
 
-  const [npmResult, clientResult] = await Promise.allSettled([
-    fetchLatestNpmVersion({ packageName: PACKAGE_NAME, fetchImpl }),
-    fetchManifest({ env, fetchImpl }),
-  ]);
-
-  let hasError = false;
-
-  // 1. Update cached preview client from CDN.
-  if (clientResult.status === 'fulfilled') {
-    const manifest: ClientManifest = clientResult.value;
-    if (installedClientVersion === manifest.version) {
-      log(`Preview client is already up to date (v${installedClientVersion}).`);
-    } else {
-      try {
-        const resolved = await ensureClient({
-          env,
-          fetchImpl,
-          manifest,
-          logger: { info: log, warn: error },
-        });
-        log(
-          `Updated preview client: ${installedClientVersion ?? 'none'} -> v${resolved.version}.`,
-        );
-      } catch (err) {
-        hasError = true;
-        error(`Failed to update preview client: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    }
-  } else {
-    hasError = true;
-    error(
-      `Failed to check preview client updates: ${
-        clientResult.reason instanceof Error ? clientResult.reason.message : String(clientResult.reason)
-      }`,
-    );
+  let latestVersion: string;
+  try {
+    latestVersion = await withProgress('Checking for a newer version', () => fetchLatestNpmVersion(fetchImpl));
+  } catch (error) {
+    printError(`Could not check for a newer version: ${getErrorMessage(error)}`);
+    return 1;
+  }
+  if (!isNewerVersion(latestVersion, currentVersion)) {
+    console.log(`${tone('✔', 'success')} You're on the latest version, ${bold(`v${currentVersion}`)}.`);
+    return 0;
   }
 
-  // 2. Check / update global CLI package from npm.
-  if (npmResult.status === 'fulfilled') {
-    const latestCliVersion = npmResult.value;
-    if (!isNewerVersion(latestCliVersion, currentCliVersion)) {
-      log(`${CLI_NAME} CLI is already up to date (v${currentCliVersion}).`);
-    } else {
-      const pm = detectPackageManager(options.scriptPath);
-      if (!pm) {
-        log(
-          `New ${CLI_NAME} CLI version available: v${currentCliVersion} -> v${latestCliVersion}. Update manually with: npm install -g ${PACKAGE_NAME}@latest`,
-        );
-      } else {
-        const install = getGlobalInstallCommand(pm, PACKAGE_NAME);
-        log(`Updating ${CLI_NAME} CLI (v${currentCliVersion} -> v${latestCliVersion}) via \`${install.display}\`...`);
-        try {
-          await runInstall(install.command, install.args);
-          log(`Updated ${CLI_NAME} CLI to v${latestCliVersion}.`);
-        } catch (err) {
-          hasError = true;
-          error(
-            `Failed to update ${CLI_NAME} CLI: ${err instanceof Error ? err.message : String(err)}. Try running \`${install.display}\` manually.`,
-          );
-        }
-      }
-    }
-  } else {
-    hasError = true;
-    error(
-      `Failed to check npm registry for ${PACKAGE_NAME}: ${
-        npmResult.reason instanceof Error ? npmResult.reason.message : String(npmResult.reason)
-      }`,
-    );
+  const packageManager = detectPackageManager(scriptPath);
+  const owningProject = findOwningProject(scriptPath);
+  if (!packageManager || owningProject) {
+    const command = owningProject
+      ? `${packageManager === 'npm' ? 'npm install' : `${packageManager} add`} ${LATEST_PACKAGE}`
+      : `npm install -g ${LATEST_PACKAGE}`;
+    const place = owningProject ? ` in ${formatPath(owningProject)}, which has ${CLI_NAME} as a dependency` : '';
+    console.log(`${tone('▲', 'warning')} v${latestVersion} is out; this is v${currentVersion}. To update, run this${place}:`);
+    console.log(`  ${bold(command)}`);
+    return 0;
   }
 
-  return hasError ? 1 : 0;
+  const args = GLOBAL_INSTALL_ARGS[packageManager];
+  try {
+    await withProgress(`Updating to v${latestVersion}`, () => runInstall(packageManager, args));
+  } catch (error) {
+    printError(`The update failed: ${getErrorMessage(error)}`, `Run it yourself: ${packageManager} ${args.join(' ')}`);
+    return 1;
+  }
+  console.log(`${tone('✔', 'success')} Updated from v${currentVersion} to ${bold(`v${latestVersion}`)}.`);
+  return 0;
 }

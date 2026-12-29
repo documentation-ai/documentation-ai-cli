@@ -1,114 +1,179 @@
-import { parseArgs } from 'node:util';
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { parseArgs, type ParseArgsConfig } from 'node:util';
 
+import { runBrokenLinksCommand } from './commands/broken-links.js';
 import { runDevCommand } from './commands/dev.js';
+import { runLintCommand } from './commands/lint.js';
 import { runUpdateCommand } from './commands/update.js';
+import { runValidateCommand } from './commands/validate.js';
 import { runVersionCommand } from './commands/version.js';
 import { CLI_NAME } from './config/brand.js';
+import { getErrorMessage } from './utils/errors.js';
+import { printCommandHelp, printHelp } from './utils/help.js';
+import { printError } from './utils/terminal.js';
+import { EXIT_ERROR, EXIT_OK } from './utils/workspace-files.js';
 
-function printHelp(): void {
-  console.log(`Usage: ${CLI_NAME} <command> [options]
-
-Commands:
-  dev [directory]   Start a local documentation preview server
-  update            Update the ${CLI_NAME} CLI and cached preview client
-  version           Show CLI and cached preview client versions
-
-Global Options:
-  -v, --version     Show CLI and cached preview client versions
-  -h, --help        Show this help message
-
-Dev Options:
-  -p, --port <num>      Port to listen on (default: 3000)
-  --host                Bind to 0.0.0.0 and print network URL
-  --no-open             Do not open the browser automatically
-  --local-client <dir>  Use a local preview client directory`);
+interface OptionBase {
+  short?: string;
+  description: string;
 }
+interface FlagOption extends OptionBase {
+  type: 'boolean';
+}
+interface ValueOption extends OptionBase {
+  type: 'string';
+  /** What the value is, as shown in the help. */
+  value: string;
+  multiple?: boolean;
+}
+export type CommandOption = FlagOption | ValueOption;
+
+/** The values `parseArgs` read, by option name. Which are strings follows from the command's options. */
+type OptionValues = Record<string, any>;
+
+export interface Command {
+  summary: string;
+  takesDirectory: boolean;
+  options: Record<string, CommandOption>;
+  run: (directory: string | undefined, values: OptionValues) => number | Promise<number>;
+}
+
+const FILES_OPTION: CommandOption = {
+  type: 'string', value: 'paths', multiple: true, description: 'Only these files; repeat it or separate them with commas',
+};
+const OUTPUT_OPTIONS: Record<string, CommandOption> = {
+  format: { type: 'string', value: 'text|json', description: 'How to print the result (default: text)' },
+  json: { type: 'boolean', description: 'Same as --format json' },
+};
+
+const COMMANDS: Record<string, Command> = {
+  dev: {
+    summary: 'Preview your documentation on this computer, live as you edit',
+    takesDirectory: true,
+    options: {
+      port: { type: 'string', short: 'p', value: 'number', description: 'Port to use, or the next free one (default: 3000)' },
+      host: { type: 'boolean', description: 'Let other devices on your network open the preview' },
+      'no-open': { type: 'boolean', description: 'Do not open the browser' },
+      'local-client': { type: 'string', value: 'folder', description: 'Use a preview app you built yourself' },
+    },
+    run: (directory, values) =>
+      runDevCommand(directory, {
+        port: parsePort(values.port),
+        host: values.host,
+        noOpen: values['no-open'],
+        localClient: values['local-client'],
+      }),
+  },
+  validate: {
+    summary: 'Find what would break when you publish: configuration, pages and API specs',
+    takesDirectory: true,
+    options: {
+      files: FILES_OPTION,
+      'skip-specs': { type: 'boolean', description: 'Do not check OpenAPI, AsyncAPI and GraphQL specs' },
+      strict: { type: 'boolean', description: 'Fail on warnings too' },
+      ...OUTPUT_OPTIONS,
+    },
+    run: (directory, { 'skip-specs': skipSpecs, ...values }) => runValidateCommand(directory, { ...values, skipSpecs }),
+  },
+  'broken-links': {
+    summary: 'Find links, anchors and images that lead nowhere',
+    takesDirectory: true,
+    options: {
+      files: FILES_OPTION,
+      'check-external': { type: 'boolean', description: 'Also open links to other websites' },
+      'skip-anchors': { type: 'boolean', description: 'Do not check #heading links' },
+      'links-to': { type: 'string', value: 'page[#heading]', description: 'List every link to this page instead' },
+      strict: { type: 'boolean', description: 'Fail on links that could not be checked too' },
+      ...OUTPUT_OPTIONS,
+    },
+    run: (directory, { 'check-external': checkExternal, 'skip-anchors': skipAnchors, 'links-to': linksTo, ...values }) =>
+      runBrokenLinksCommand(directory, { ...values, checkExternal, skipAnchors, linksTo }),
+  },
+  lint: {
+    summary: 'Check your writing for spelling and style with Vale',
+    takesDirectory: true,
+    options: {
+      files: FILES_OPTION,
+      'min-severity': { type: 'string', value: 'level', description: 'Show from suggestion, warning or error (default: suggestion)' },
+      'fail-on': { type: 'string', value: 'level', description: 'Fail from suggestion, warning or error (default: error)' },
+      offline: { type: 'boolean', description: 'Do not download the Vale packages your configuration names' },
+      ...OUTPUT_OPTIONS,
+    },
+    run: (directory, { 'min-severity': minSeverity, 'fail-on': failOn, ...values }) =>
+      runLintCommand(directory, { ...values, minSeverity, failOn }),
+  },
+  update: {
+    summary: `Update ${CLI_NAME} to the latest version`,
+    takesDirectory: false,
+    options: {},
+    run: () => runUpdateCommand(),
+  },
+  version: {
+    summary: 'Show the installed version',
+    takesDirectory: false,
+    options: {},
+    run: () => runVersionCommand(),
+  },
+};
 
 function parsePort(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
-  if (!/^\d+$/.test(value)) {
-    throw new Error(`Invalid --port value "${value}". Expected a positive integer.`);
+  const port = Number(value);
+  if (!/^\d+$/.test(value) || port < 1 || port > 65535) {
+    throw new Error(`Invalid --port "${value}". Use a number from 1 to 65535.`);
   }
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
-    throw new Error(`Invalid --port value "${value}". Expected a number between 1 and 65535.`);
+  return port;
+}
+
+function parseCommandArgs(command: Command, args: string[]): { directory?: string; values: OptionValues } {
+  const options: ParseArgsConfig['options'] = { help: { type: 'boolean', short: 'h' } };
+  for (const [name, { type, short, ...rest }] of Object.entries(command.options)) {
+    options[name] = { type, ...(short && { short }), multiple: 'multiple' in rest && rest.multiple };
   }
-  return parsed;
+  const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
+  const unexpected = positionals[command.takesDirectory ? 1 : 0];
+  if (unexpected !== undefined) throw new Error(`Unexpected argument "${unexpected}".`);
+  return { directory: positionals[0], values };
 }
 
 export async function main(argv: string[] = process.argv.slice(2)): Promise<number> {
-  const first = argv[0];
+  const [name, ...args] = argv;
+  if (!name || name === 'help' || name === '-h' || name === '--help') {
+    printHelp(COMMANDS);
+    return EXIT_OK;
+  }
+  if (name === '-v' || name === '--version') return runVersionCommand();
 
-  if (!first || first === '-h' || first === '--help') {
-    printHelp();
-    return 0;
+  const command = Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
+  if (!command) {
+    printError(`Unknown command "${name}".`, `See every command with ${CLI_NAME} --help`);
+    return EXIT_ERROR;
   }
 
-  if (first === '-v' || first === '--version' || first === 'version') {
-    return runVersionCommand();
+  try {
+    const { directory, values } = parseCommandArgs(command, args);
+    if (values.help) {
+      printCommandHelp(name, command);
+      return EXIT_OK;
+    }
+    return await command.run(directory, values);
+  } catch (error) {
+    printError(getErrorMessage(error), `See its options with ${CLI_NAME} ${name} --help`);
+    return EXIT_ERROR;
   }
-
-  if (first === 'update') {
-    const rest = argv.slice(1);
-    if (rest.includes('-h') || rest.includes('--help')) {
-      printHelp();
-      return 0;
-    }
-    return runUpdateCommand();
-  }
-
-  if (first === 'dev') {
-    let parsed: ReturnType<typeof parseArgs>;
-    try {
-      parsed = parseArgs({
-        args: argv.slice(1),
-        allowPositionals: true,
-        strict: true,
-        options: {
-          port: { type: 'string', short: 'p' },
-          host: { type: 'boolean', default: false },
-          'no-open': { type: 'boolean', default: false },
-          'local-client': { type: 'string' },
-          help: { type: 'boolean', short: 'h', default: false },
-        },
-      });
-    } catch (err) {
-      console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
-      return 1;
-    }
-
-    if (parsed.values.help) {
-      printHelp();
-      return 0;
-    }
-
-    let port: number | undefined;
-    try {
-      port = parsePort(typeof parsed.values.port === 'string' ? parsed.values.port : undefined);
-    } catch (err) {
-      console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
-      return 1;
-    }
-
-    const directory = parsed.positionals[0];
-    const localClient =
-      typeof parsed.values['local-client'] === 'string'
-        ? parsed.values['local-client']
-        : undefined;
-
-    return runDevCommand(directory, {
-      port,
-      host: Boolean(parsed.values.host),
-      noOpen: Boolean(parsed.values['no-open']),
-      localClient,
-    });
-  }
-
-  console.error(`Unknown command "${first}". Run \`${CLI_NAME} --help\` for usage.`);
-  return 1;
 }
 
-const exitCode = await main();
-if (exitCode !== 0) {
-  process.exit(exitCode);
+function isRunDirectly(): boolean {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isRunDirectly()) {
+  const exitCode = await main();
+  // Exits once everything printed has reached a slow reader, such as the next command of a pipe.
+  process.stdout.write('', () => process.exit(exitCode));
 }

@@ -1,56 +1,99 @@
 # dai
 
-Local preview CLI for [Documentation.AI](https://documentation.ai).
+Preview and check your [Documentation.AI](https://documentation.ai) documentation from the terminal. Everything runs on your computer: no account, no cloud service.
 
-## Requirements
+## Install
 
-- Node.js `>=20.0.0`
-
-## Installation
+You need Node.js 20 or later.
 
 ```sh
-npm install -g dai
+npm install -g @documentation-ai/cli
 ```
 
-## Usage
+Then, in the folder with your `documentation.json`:
 
 ```sh
-# Start a local preview server in the current directory
 dai dev
-
-# Preview a specific directory on a custom port
-dai dev ./my-docs --port 3001 --no-open
-
-# Expose the preview server on your local network
-dai dev --host
-
-# Update the CLI and cached preview client
-dai update
-
-# Print CLI and cached client versions
-dai version
 ```
 
-## Options
-
-### `dai dev [directory]`
-
-| Flag | Description |
+| Command | What it does |
 | --- | --- |
-| `-p, --port <number>` | Starting port for the local preview server (default: `3000`, probes up to `+20` if busy) |
-| `--host` | Bind to `0.0.0.0` and display the local network URL |
-| `--no-open` | Do not open a browser automatically |
-| `--local-client <path>` | Use a local standalone preview client directory containing `server.js` |
+| `dai dev [folder]` | Previews your documentation in the browser, live as you edit |
+| `dai validate [folder]` | Finds what would break when you publish: configuration, pages and API specs |
+| `dai broken-links [folder]` | Finds links, anchors and images that lead nowhere |
+| `dai lint [folder]` | Checks your writing for spelling and style with [Vale](https://vale.sh) |
+| `dai update` | Updates `dai` to the latest version |
+| `dai version` | Shows the installed version |
 
-## Environment Variables
+`dai <command> --help` lists the options of a command.
+
+## Update
+
+```sh
+dai update
+```
+
+`npm update -g @documentation-ai/cli` does the same. `dai dev` tells you when a newer version is out, and never stops you from working on the one you have.
+
+In a project that lists `dai` as a dependency, run `npm install @documentation-ai/cli@latest`. While the version starts with `0.`, npm's `npm update` does not move a project to the next minor version.
+
+## Preview
+
+Edits to pages, `documentation.json`, API specs, CSS and JavaScript show in the browser as you save. API pages are made the same way as on your live site.
+
+| Option | Description |
+| --- | --- |
+| `-p, --port <number>` | Port to use, or the next free one (default: 3000) |
+| `--host` | Let other devices on your network open the preview |
+| `--no-open` | Do not open the browser |
+| `--local-client <folder>` | Use a preview app you built yourself |
+
+**Images and other media.** The preview shows media from your folder, but publishing does not upload it. Add media to your Media Library in Documentation.AI and use the link it gives you. The preview lists the files your live site would be missing.
+
+**Working offline.** The preview app is part of the package, so `dai dev` starts without an internet connection. An API spec that `documentation.json` links to by web address is downloaded while you are online, and its last copy is used when you are not. Images and embeds that your pages load from the web still need a connection.
+
+## Checks
+
+The checks follow the platform's own rules. An **error** is something that stops a publish, or is missing or broken on your live site. A **warning** is something you can publish with.
+
+They check the pages your site publishes: those in the navigation, hidden pages and snippets. Use `--files` for any other file.
+
+| Option | Commands | Description |
+| --- | --- | --- |
+| `--files <paths>` | all | Only these files; repeat it or separate them with commas |
+| `--json` | all | Print the result as JSON (same as `--format json`) |
+| `--strict` | `validate`, `broken-links` | Fail on warnings, or on links that could not be checked, too |
+| `--skip-specs` | `validate` | Do not check OpenAPI, AsyncAPI and GraphQL specs |
+| `--check-external` | `broken-links` | Also open links to other websites |
+| `--skip-anchors` | `broken-links` | Do not check `#heading` links |
+| `--links-to <page[#heading]>` | `broken-links` | List every link to this page instead |
+| `--min-severity <level>` | `lint` | Show from `suggestion`, `warning` or `error` (default: `suggestion`) |
+| `--fail-on <level>` | `lint` | Fail from `suggestion`, `warning` or `error` (default: `error`) |
+| `--offline` | `lint` | Do not download the Vale packages your configuration names |
+
+`dai lint` uses the `.vale.ini` in your documentation, or Documentation.AI's default rules without one.
+
+### In CI
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Passed |
+| `1` | Found something to fix |
+| `2` | Could not run, such as a missing folder or an unknown option |
+
+```sh
+npx @documentation-ai/cli validate --json
+```
+
+## Environment variables
 
 | Variable | Description |
 | --- | --- |
-| `DAI_CDN_URL` | Override the preview client CDN base URL (default: `https://cli-cdn.documentation.ai`) |
-| `DAI_HOME` | Override the CLI cache directory (default: `~/.dai`) |
-| `DAI_CONFIG_DIR` | Override the CLI config directory (default: `~/.config/dai`) |
-| `DAI_LOCAL_CLIENT_PATH` | Override the preview client directory path |
-| `DAI_DISABLE_AUTOUPDATE` | Set to `1` to disable periodic npm update notifications |
+| `DAI_HOME` | Folder for the unpacked preview app and saved API specs (default: `~/.dai`) |
+| `DAI_LOCAL_CLIENT_PATH` | Same as `--local-client` |
+| `DAI_DISABLE_AUTOUPDATE` | Set to `1` to never look for a newer version |
+| `DAI_VALE_PATH` | Vale program for `dai lint` to use |
+| `NO_COLOR` | Set to `1` for output without colour |
 
 ## License
 

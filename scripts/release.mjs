@@ -1,8 +1,8 @@
 // Releases the CLI to npm, by hand: `npm run release` (or `npm run release -- --dry-run`).
 //
-// 1. Checks: the tree is committed, and this version is not on npm yet.
-// 2. Runs tests, typecheck, and build.
-// 3. Stages `.npm-package/` with built dist/, README.md, LICENSE, and trimmed package.json.
+// 1. Checks: this repository and the App's are committed, and this version is not on npm yet.
+// 2. Typechecks, builds, packs the preview app from the App repository, and runs the tests on the result.
+// 3. Stages `.npm-package/` with built dist/, preview/, README.md, LICENSE, and trimmed package.json.
 // 4. Scans packed files for source maps, keys, local paths, and internal credentials.
 // 5. Publishes from `.npm-package/` (unless --dry-run).
 import { execSync } from 'node:child_process';
@@ -17,6 +17,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+import { APP_DIR, PREVIEW_ARCHIVE, buildPreview } from './build-preview.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const NPM_PACKAGE_DIR = `${ROOT}.npm-package`;
@@ -34,6 +36,7 @@ const PUBLISHED_FIELDS = [
   'files',
   'publishConfig',
   'dependencies',
+  'optionalDependencies',
 ];
 
 // Legitimate loopback hosts (127.0.0.1 / localhost) and CLI process.env overrides are allowed.
@@ -97,13 +100,15 @@ export function stageNpmPackage(rootDir = ROOT, targetDir = NPM_PACKAGE_DIR) {
     recursive: true,
     filter: (source) => !source.endsWith('.map'),
   });
+  cpSync(`${rootDir}preview`, `${targetDir}/preview`, { recursive: true });
 }
 
 export function exposedInternals(targetDir = NPM_PACKAGE_DIR) {
   const [pack] = JSON.parse(output('npm pack --dry-run --json', targetDir));
   const shipped = pack.files
     .map((file) => file.path)
-    .filter((filePath) => filePath !== 'README.md' && filePath !== 'LICENSE');
+    // The App's build script checks the preview app's files before it packs them.
+    .filter((filePath) => !['README.md', 'LICENSE', PREVIEW_ARCHIVE].includes(filePath));
 
   return shipped.flatMap((filePath) => {
     if (filePath.endsWith('.map')) {
@@ -123,6 +128,9 @@ if (isMain) {
   if (output('git status --porcelain')) {
     stop('commit your changes first, so the release matches the repository.');
   }
+  if (output('git status --porcelain', APP_DIR)) {
+    stop(`commit the changes in ${APP_DIR} first, because its preview app ships in this package.`);
+  }
   if (isPublishedOnNpm(name, version)) {
     stop(`${version} is already on npm. Bump the version in package.json.`);
   }
@@ -135,8 +143,7 @@ if (isMain) {
     }
   }
 
-  step('Tests, types, and build');
-  run('npm test');
+  step('Types and build');
   run('npm run typecheck');
   run('npm run build');
 
@@ -152,6 +159,17 @@ if (isMain) {
   if ((mode & 0o111) === 0) {
     stop('dist/cli.js is not executable.');
   }
+
+  step('Preview app');
+  try {
+    buildPreview();
+  } catch {
+    stop('the preview app was not built (see above).');
+  }
+
+  // After the builds, because the tests run the built command and the preview app's API page generators.
+  step('Tests');
+  run('npm test');
 
   step('Staging .npm-package/ and checking what ships');
   stageNpmPackage();

@@ -6,11 +6,11 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  classifyWorkspacePath,
   createInvalidationDebouncer,
+  createPreviewEnv,
   isIgnoredWorkspacePath,
+  requestWorkspaceStatus,
   runDevCommand,
-  sendInvalidation,
   validateWorkspaceDirectory,
   waitForServerHealth,
 } from '../commands/dev.js';
@@ -35,34 +35,21 @@ afterEach(async () => {
 });
 
 describe('dev helpers', () => {
-  it('classifies workspace paths accurately', () => {
-    expect(classifyWorkspacePath('documentation.json')).toBe('config');
-    expect(classifyWorkspacePath('openapi.yaml')).toBe('config');
-    expect(classifyWorkspacePath('apis/spec.yml')).toBe('config');
-    expect(classifyWorkspacePath('schema.graphql')).toBe('config');
-    expect(classifyWorkspacePath('queries/getUser.gql')).toBe('config');
-    expect(classifyWorkspacePath('meta.json')).toBe('config');
+  it('ignores hidden files, packages and editor files, and nothing else', () => {
+    for (const filePath of [
+      '.git/HEAD', '.next/server/app.js', '.DS_Store', '.env', 'guides/.#intro.mdx',
+      'node_modules/foo/index.js', 'apis/node_modules', 'intro.mdx.tmp', 'intro.mdx.swp', 'intro.mdx~',
+    ]) {
+      expect(isIgnoredWorkspacePath(filePath), filePath).toBe(true);
+    }
+    for (const filePath of ['', 'documentation.json', 'guides/intro.mdx', 'audio/hello.mp3', 'my_node_modules/a.mdx']) {
+      expect(isIgnoredWorkspacePath(filePath), filePath).toBe(false);
+    }
+  });
 
-    expect(classifyWorkspacePath('introduction.mdx')).toBe('content');
-    expect(classifyWorkspacePath('guides/start.md')).toBe('content');
-    expect(classifyWorkspacePath('snippets/callout.jsx')).toBe('content');
-    expect(classifyWorkspacePath('snippets/nested/banner.mdx')).toBe('content');
-
-    expect(classifyWorkspacePath('styles/custom.css')).toBe('asset');
-    expect(classifyWorkspacePath('scripts/widget.js')).toBe('asset');
-    expect(classifyWorkspacePath('scripts/mod.mjs')).toBe('asset');
-    expect(classifyWorkspacePath('images/logo.svg')).toBe('asset');
-    expect(classifyWorkspacePath('images/hero.png')).toBe('asset');
-    expect(classifyWorkspacePath('fonts/inter.woff2')).toBe('asset');
-
-    expect(classifyWorkspacePath('.git/HEAD')).toBeNull();
-    expect(classifyWorkspacePath('node_modules/foo/index.js')).toBeNull();
-    expect(classifyWorkspacePath('.next/server/app.js')).toBeNull();
-    expect(classifyWorkspacePath('.DS_Store')).toBeNull();
-    expect(classifyWorkspacePath('intro.mdx.tmp')).toBeNull();
-    expect(classifyWorkspacePath('intro.mdx.swp')).toBeNull();
-    expect(isIgnoredWorkspacePath('.git/config')).toBe(true);
-    expect(isIgnoredWorkspacePath('guides/intro.mdx')).toBe(false);
+  it("keeps this shell's keys away from the preview", () => {
+    const shellEnv = { PATH: '/bin', NODE_ENV: 'development', TINYBIRD_TOKEN: 'key', UPSTASH_REDIS_REST_URL: 'https://x' };
+    expect(createPreviewEnv(shellEnv, { PORT: '3000' })).toEqual({ PATH: '/bin', PORT: '3000', NODE_ENV: 'production' });
   });
 
   it('validates documentation.json existence and JSON shape', () => {
@@ -106,49 +93,52 @@ describe('dev helpers', () => {
     expect(picked).toBeLessThanOrEqual(addr.port + 20);
   });
 
+  it('skips a port another app holds on every address', async () => {
+    const blocker = net.createServer();
+    servers.push(blocker);
+    await new Promise<void>((resolve) => blocker.listen(0, '::', resolve));
+    const addr = blocker.address();
+    if (!addr || typeof addr === 'string') throw new Error('Unexpected address');
+
+    expect(await findAvailablePort(addr.port)).toBeGreaterThan(addr.port);
+  });
+
   it('debounces rapid edits per path without dropping distinct paths', async () => {
     vi.useFakeTimers();
     try {
-      const calls: Array<{ kind: string; path: string }> = [];
+      const calls: string[] = [];
       const debouncer = createInvalidationDebouncer({
         delayMs: 80,
-        send: (payload) => {
-          calls.push(payload);
+        send: (changedPath) => {
+          calls.push(changedPath);
         },
       });
 
-      debouncer.schedule('content', 'intro.mdx');
-      debouncer.schedule('content', 'intro.mdx');
-      debouncer.schedule('config', 'documentation.json');
+      debouncer.schedule('intro.mdx');
+      debouncer.schedule('intro.mdx');
+      debouncer.schedule('documentation.json');
 
       vi.advanceTimersByTime(79);
       expect(calls).toHaveLength(0);
 
       vi.advanceTimersByTime(2);
-      expect(calls).toEqual([
-        { kind: 'content', path: 'intro.mdx' },
-        { kind: 'config', path: 'documentation.json' },
-      ]);
+      expect(calls).toEqual(['intro.mdx', 'documentation.json']);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it('sends loopback invalidation POST with bearer token and JSON body', async () => {
-    const received: Array<{ auth?: string; url?: string; body: unknown }> = [];
+  it('reports a changed file to the preview, and only asks for the status without one', async () => {
+    const received: Array<{ method?: string; auth?: string; url?: string; body: string }> = [];
     const server = http.createServer((req, res) => {
       let body = '';
       req.on('data', (chunk) => {
         body += chunk;
       });
       req.on('end', () => {
-        received.push({
-          auth: req.headers.authorization,
-          url: req.url,
-          body: JSON.parse(body),
-        });
+        received.push({ method: req.method, auth: req.headers.authorization, url: req.url, body });
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ ok: true }));
+        res.end(JSON.stringify({ kind: 'content', problem: 'guides/intro.mdx: Unclosed tag' }));
       });
     });
     servers.push(server);
@@ -156,20 +146,18 @@ describe('dev helpers', () => {
     const addr = server.address();
     if (!addr || typeof addr === 'string') throw new Error('Unexpected address');
 
-    const ok = await sendInvalidation({
-      port: addr.port,
-      token: 'secret-token-123',
+    const preview = { port: addr.port, token: 'secret-token-123' };
+    expect(await requestWorkspaceStatus({ ...preview, changedPath: 'guides/intro.mdx' })).toEqual({
+      ok: true,
       kind: 'content',
-      path: 'guides/intro.mdx',
+      problem: 'guides/intro.mdx: Unclosed tag',
     });
+    await requestWorkspaceStatus(preview);
 
-    expect(ok).toBe(true);
+    const request = { auth: 'Bearer secret-token-123', url: '/_dai/api/local-invalidate' };
     expect(received).toEqual([
-      {
-        auth: 'Bearer secret-token-123',
-        url: '/_dai/api/local-invalidate',
-        body: { kind: 'content', path: 'guides/intro.mdx' },
-      },
+      { ...request, method: 'POST', body: '{"path":"guides/intro.mdx"}' },
+      { ...request, method: 'GET', body: '' },
     ]);
   });
 

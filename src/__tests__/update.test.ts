@@ -1,182 +1,80 @@
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  detectPackageManager,
-  getGlobalInstallCommand,
-  runUpdateCommand,
-} from '../commands/update.js';
-import {
-  UPDATE_CHECK_INTERVAL_MS,
-  checkForUpdateNotice,
-  isNewerVersion,
-  readCliConfig,
-  writeCliConfig,
-} from '../utils/notifier.js';
+import { detectPackageManager, findOwningProject, runUpdateCommand } from '../commands/update.js';
+import { findNewerVersion, isNewerVersion } from '../utils/notifier.js';
 
-const tempDirs: string[] = [];
+const GLOBAL_SCRIPT = '/usr/local/lib/node_modules/@documentation-ai/cli/dist/cli.js';
+const respondWithVersion = (version: string) => vi.fn<typeof fetch>(async () => Response.json({ version }));
 
-function makeTempDir(prefix: string): string {
-  const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
+describe('update', () => {
+  let logSpy: ReturnType<typeof vi.spyOn>;
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+  const readOutput = (spy: ReturnType<typeof vi.spyOn>) => spy.mock.calls.flat().join('\n');
 
-function buildClientTarball(version: string): { buffer: Buffer; sha256: string } {
-  const stage = makeTempDir('dai-upd-stage-');
-  const out = makeTempDir('dai-upd-tar-');
-  const tarPath = path.join(out, 'dai-client.tar.gz');
-  writeFileSync(path.join(stage, 'server.js'), `// ${version}\n`, 'utf8');
-  execFileSync('tar', ['-czf', tarPath, '-C', stage, '.']);
-  const buffer = readFileSync(tarPath);
-  const sha256 = createHash('sha256').update(buffer).digest('hex');
-  return { buffer, sha256 };
-}
+  beforeEach(() => {
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
 
-afterEach(() => {
-  for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-describe('update and notifier', () => {
-  it('compares semver versions accurately', () => {
-    expect(isNewerVersion('0.2.0', '0.1.0')).toBe(true);
+  it('compares versions by number', () => {
+    expect(isNewerVersion('0.10.0', '0.9.0')).toBe(true);
     expect(isNewerVersion('1.0.0', '0.9.9')).toBe(true);
-    expect(isNewerVersion('0.1.1', '0.1.0')).toBe(true);
     expect(isNewerVersion('0.1.0', '0.1.0')).toBe(false);
     expect(isNewerVersion('0.0.9', '0.1.0')).toBe(false);
-    expect(isNewerVersion('v0.2.0', '0.1.0')).toBe(true);
     expect(isNewerVersion('invalid', '0.1.0')).toBe(false);
   });
 
-  it('detects package managers and generates global update commands', () => {
-    expect(detectPackageManager('/usr/local/lib/node_modules/dai/dist/cli.js')).toBe('npm');
+  it('asks npm on every check, and stays silent offline or when turned off', async () => {
+    const fetchImpl = respondWithVersion('0.2.0');
+    expect(await findNewerVersion({ env: {}, currentVersion: '0.1.0', fetchImpl })).toBe('0.2.0');
+    expect(await findNewerVersion({ env: {}, currentVersion: '0.2.0', fetchImpl })).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    expect(await findNewerVersion({ env: { CI: '1' }, currentVersion: '0.1.0', fetchImpl })).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    const offlineFetch = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed'));
+    expect(await findNewerVersion({ env: {}, currentVersion: '0.1.0', fetchImpl: offlineFetch })).toBeNull();
+  });
+
+  it('knows the package manager of a global install', () => {
+    expect(detectPackageManager(GLOBAL_SCRIPT)).toBe('npm');
     expect(detectPackageManager('/Users/dev/.local/share/pnpm/global/5/node_modules/dai/dist/cli.js')).toBe('pnpm');
     expect(detectPackageManager('/Users/dev/.config/yarn/global/node_modules/dai/dist/cli.js')).toBe('yarn');
     expect(detectPackageManager('/Users/dev/.bun/install/global/node_modules/dai/dist/cli.js')).toBe('bun');
-    expect(detectPackageManager('/Users/dev/work/documentation-ai-cli/dist/cli.js')).toBeNull();
-
-    expect(getGlobalInstallCommand('npm', 'dai').args).toEqual(['install', '-g', 'dai@latest']);
-    expect(getGlobalInstallCommand('pnpm', 'dai').args).toEqual(['add', '-g', 'dai@latest']);
-    expect(getGlobalInstallCommand('yarn', 'dai').args).toEqual(['global', 'add', 'dai@latest']);
-    expect(getGlobalInstallCommand('bun', 'dai').args).toEqual(['add', '-g', 'dai@latest']);
+    expect(detectPackageManager('/Users/dev/documentation-ai-cli/dist/cli.js')).toBeNull();
   });
 
-  it('caches npm update checks for 4 hours and respects disable flags', async () => {
-    const configDir = makeTempDir('dai-cfg-');
-    const fetchMock = vi.fn(async () =>
-      new Response(JSON.stringify({ version: '0.2.0' }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }),
-    );
-
-    // Disabled via env -> no fetch, no notice.
-    const disabledNotice = await checkForUpdateNotice({
-      env: { DAI_CONFIG_DIR: configDir, DAI_DISABLE_AUTOUPDATE: '1' },
-      currentVersion: '0.1.0',
-      fetchImpl: fetchMock as unknown as typeof fetch,
-    });
-    expect(disabledNotice).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    // First check fetches and persists config.json.
-    const notices: string[] = [];
-    const now = 1_700_000_000_000;
-    const notice = await checkForUpdateNotice({
-      env: { DAI_CONFIG_DIR: configDir },
-      now,
-      currentVersion: '0.1.0',
-      fetchImpl: fetchMock as unknown as typeof fetch,
-      onNotice: (msg) => notices.push(msg),
-    });
-    expect(notice).toContain('0.1.0 -> 0.2.0');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(readCliConfig(configDir)).toEqual({
-      lastUpdateCheck: now,
-      latestVersion: '0.2.0',
-    });
-
-    // Within 4h window -> reuses cached version without fetching again.
-    const cachedNotice = await checkForUpdateNotice({
-      env: { DAI_CONFIG_DIR: configDir },
-      now: now + UPDATE_CHECK_INTERVAL_MS - 1000,
-      currentVersion: '0.1.0',
-      fetchImpl: fetchMock as unknown as typeof fetch,
-      onNotice: (msg) => notices.push(msg),
-    });
-    expect(cachedNotice).toContain('0.1.0 -> 0.2.0');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    // After 4h window -> refetches.
-    writeCliConfig(configDir, { lastUpdateCheck: now - UPDATE_CHECK_INTERVAL_MS - 1, latestVersion: '0.1.0' });
-    await checkForUpdateNotice({
-      env: { DAI_CONFIG_DIR: configDir },
-      now,
-      currentVersion: '0.1.0',
-      fetchImpl: fetchMock as unknown as typeof fetch,
-      onNotice: () => {},
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('updates both R2 client and global CLI package in runUpdateCommand', async () => {
-    const daiHome = makeTempDir('dai-upd-home-');
-    const { buffer, sha256 } = buildClientTarball('1.5.0');
-    const cdnUrl = 'https://cdn.example.com';
-
-    const fetchMock = vi.fn(async (input: string | URL | Request) => {
-      const url = String(input);
-      if (url.includes('registry.npmjs.org')) {
-        return new Response(JSON.stringify({ version: '0.2.0' }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-      if (url === `${cdnUrl}/v1/latest.json`) {
-        return new Response(
-          JSON.stringify({
-            contractVersion: 1,
-            version: '1.5.0',
-            tarballUrl: `${cdnUrl}/client/1.5.0/dai-client.tar.gz`,
-            sha256,
-            sizeBytes: buffer.byteLength,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        );
-      }
-      if (url === `${cdnUrl}/client/1.5.0/dai-client.tar.gz`) {
-        return new Response(new Uint8Array(buffer), {
-          status: 200,
-          headers: { 'Content-Type': 'application/gzip' },
-        });
-      }
-      return new Response('not found', { status: 404 });
-    });
-
+  it('installs the newer version globally, or says how to when that fails', async () => {
     const runInstall = vi.fn(async () => {});
-    const logs: string[] = [];
-    const errors: string[] = [];
+    const options = { scriptPath: GLOBAL_SCRIPT, currentVersion: '0.1.0', fetchImpl: respondWithVersion('0.2.0') };
 
-    const code = await runUpdateCommand({
-      env: { DAI_HOME: daiHome, DAI_CDN_URL: cdnUrl },
-      fetchImpl: fetchMock as unknown as typeof fetch,
-      currentVersion: '0.1.0',
-      scriptPath: '/usr/local/lib/node_modules/dai/dist/cli.js',
-      runInstall,
-      log: (m) => logs.push(m),
-      error: (m) => errors.push(m),
-    });
+    expect(await runUpdateCommand({ ...options, runInstall })).toBe(0);
+    expect(runInstall).toHaveBeenCalledWith('npm', ['install', '-g', '@documentation-ai/cli@latest']);
+    expect(readOutput(logSpy)).toContain('Updated from v0.1.0 to v0.2.0');
 
-    expect(code).toBe(0);
-    expect(errors).toEqual([]);
-    expect(runInstall).toHaveBeenCalledWith('npm', ['install', '-g', 'dai@latest']);
-    expect(logs.some((line) => line.includes('v1.5.0'))).toBe(true);
-    expect(logs.some((line) => line.includes('v0.2.0'))).toBe(true);
+    runInstall.mockRejectedValueOnce(new Error('EACCES'));
+    expect(await runUpdateCommand({ ...options, runInstall })).toBe(1);
+    expect(readOutput(errorSpy)).toContain('npm install -g @documentation-ai/cli@latest');
+  });
+
+  it("leaves a project's own copy to the project", async () => {
+    const project = mkdtempSync(path.join(os.tmpdir(), 'dai-project-'));
+    const scriptPath = path.join(project, 'node_modules/@documentation-ai/cli/dist/cli.js');
+    mkdirSync(path.dirname(scriptPath), { recursive: true });
+    writeFileSync(path.join(project, 'package.json'), '{}');
+    const runInstall = vi.fn(async () => {});
+
+    expect(findOwningProject(scriptPath)).toBe(project);
+    expect(findOwningProject(GLOBAL_SCRIPT)).toBeNull();
+    const fetchImpl = respondWithVersion('0.2.0');
+    expect(await runUpdateCommand({ scriptPath, currentVersion: '0.1.0', fetchImpl, runInstall })).toBe(0);
+    expect(runInstall).not.toHaveBeenCalled();
+    expect(readOutput(logSpy)).toContain('npm install @documentation-ai/cli@latest');
+    rmSync(project, { recursive: true, force: true });
   });
 });

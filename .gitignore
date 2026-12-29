@@ -5,3 +5,5 @@ dist/
 *.log
 .DS_Store
 .env.local
+# The preview app, packed by the App repository (npm run build:preview).
+preview/

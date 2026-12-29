@@ -27,9 +27,10 @@ function createFakeRepo(cliJsContent: string): string {
       type: 'module',
       bin: { dai: './dist/cli.js' },
       engines: { node: '>=20.0.0' },
-      files: ['dist', '!dist/**/*.map'],
+      files: ['dist', '!dist/**/*.map', 'preview'],
       scripts: { build: 'tsup', release: 'node scripts/release.mjs' },
       dependencies: { chokidar: '^4.0.3' },
+      optionalDependencies: { '@vvago/vale': '3.25.1' },
       devDependencies: { vitest: '^4.0.0' },
     }),
   );
@@ -37,6 +38,8 @@ function createFakeRepo(cliJsContent: string): string {
   writeFileSync(path.join(root, 'LICENSE'), 'MIT\n');
   writeFileSync(path.join(root, 'dist', 'cli.js'), cliJsContent);
   writeFileSync(path.join(root, 'dist', 'cli.js.map'), '{"mappings":""}');
+  mkdirSync(path.join(root, 'preview'));
+  writeFileSync(path.join(root, 'preview', 'preview.tar.gz'), 'archive');
   return root;
 }
 
@@ -59,8 +62,10 @@ describe('release script helpers', () => {
     expect(stagedPkg.bin).toEqual({ dai: './dist/cli.js' });
     expect(stagedPkg.engines).toEqual({ node: '>=20.0.0' });
     expect(stagedPkg.dependencies).toEqual({ chokidar: '^4.0.3' });
+    expect(stagedPkg.optionalDependencies).toEqual({ '@vvago/vale': '3.25.1' });
     expect(stagedPkg.scripts).toBeUndefined();
     expect(stagedPkg.devDependencies).toBeUndefined();
+    expect(readFileSync(path.join(stageDir, 'preview/preview.tar.gz'), 'utf8')).toBe('archive');
 
     // Legitimate loopback URLs and process.env do not trigger false positives.
     expect(exposedInternals(stageDir)).toEqual([]);

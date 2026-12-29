@@ -7,12 +7,19 @@ import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
 
 import { ensureClient } from '../client/client-manager.js';
-import { CLI_NAME } from '../config/brand.js';
-import { checkForUpdateNotice } from '../utils/notifier.js';
+import { CLI_NAME, getCliVersion, getSpecCacheDir } from '../config/brand.js';
+import { getErrorMessage } from '../utils/errors.js';
+import { findNewerVersion } from '../utils/notifier.js';
 import { openBrowser, shouldOpenBrowser } from '../utils/open-browser.js';
 import { findAvailablePort } from '../utils/port.js';
-
-export type InvalidationKind = 'config' | 'content' | 'asset';
+import {
+  printPreviewReady,
+  printProblem,
+  printReload,
+  printShortcuts,
+  printUpdateNotice,
+} from '../utils/preview-screen.js';
+import { dim, isInteractive, printError, withProgress } from '../utils/terminal.js';
 
 export interface DevCommandOptions {
   port?: number;
@@ -25,41 +32,29 @@ const DEFAULT_PORT = 3000;
 const HEALTH_TIMEOUT_MS = 15_000;
 const HEALTH_POLL_INTERVAL_MS = 150;
 const INVALIDATE_DEBOUNCE_MS = 80;
-const IGNORED_NAMES = new Set(['.git', 'node_modules', '.next', '.DS_Store', 'current-last']);
-const TEMP_FILE_RE = /\.(?:tmp|swp|swx)$|~$|(?:^|\/)\.#/;
-const CONFIG_EXT_RE = /\.(?:yaml|yml|json|graphql|gql)$/i;
-const CONTENT_EXT_RE = /\.(?:mdx|md)$/i;
-const ASSET_EXT_RE = /\.(?:css|js|mjs|png|jpe?g|gif|webp|svg|ico|avif|bmp|tiff?|mp4|webm|mov|pdf|woff2?|ttf|otf|eot)$/i;
+const MAX_ERROR_OUTPUT_LENGTH = 16_384;
+/** SIGHUP is the terminal closing; without it the preview server would keep running. */
+const SHUTDOWN_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+/** Hidden files and folders, installed packages, and what editors write while saving. */
+const IGNORED_PATH_RE = /(?:^|\/)(?:\.|node_modules(?:\/|$))|\.(?:tmp|swp|swx)$|~$/;
+
+/** The only settings of this shell the preview gets, so a key in it can't connect the preview to a cloud service. */
+const PREVIEW_ENV_KEYS = [
+  'PATH', 'HOME', 'USERPROFILE', 'TMPDIR', 'TEMP', 'TMP', 'SystemRoot', 'LANG',
+  'NODE_OPTIONS', 'NODE_EXTRA_CA_CERTS',
+];
+
+export function createPreviewEnv(shellEnv: NodeJS.ProcessEnv, settings: Record<string, string>): NodeJS.ProcessEnv {
+  const passedOn = PREVIEW_ENV_KEYS.filter((key) => shellEnv[key] !== undefined).map((key) => [key, shellEnv[key]]);
+  return { ...Object.fromEntries(passedOn), ...settings, NODE_ENV: 'production' };
+}
 
 function toPosixPath(relativePath: string): string {
   return relativePath.split(path.sep).join('/').replace(/^\.\//, '').replace(/^\/+/, '');
 }
 
 export function isIgnoredWorkspacePath(relativePath: string): boolean {
-  const posix = toPosixPath(relativePath);
-  if (!posix) return false;
-  const segments = posix.split('/');
-  if (segments.some((segment) => IGNORED_NAMES.has(segment))) {
-    return true;
-  }
-  return TEMP_FILE_RE.test(posix);
-}
-
-export function classifyWorkspacePath(relativePath: string): InvalidationKind | null {
-  const posix = toPosixPath(relativePath);
-  if (!posix || isIgnoredWorkspacePath(posix)) {
-    return null;
-  }
-  if (posix === 'documentation.json' || CONFIG_EXT_RE.test(posix)) {
-    return 'config';
-  }
-  if (CONTENT_EXT_RE.test(posix) || posix.startsWith('snippets/')) {
-    return 'content';
-  }
-  if (ASSET_EXT_RE.test(posix)) {
-    return 'asset';
-  }
-  return null;
+  return IGNORED_PATH_RE.test(toPosixPath(relativePath));
 }
 
 export function validateWorkspaceDirectory(directory: string): {
@@ -76,16 +71,14 @@ export function validateWorkspaceDirectory(directory: string): {
   try {
     raw = readFileSync(configPath, 'utf8');
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    throw new Error(`Unable to read ${configPath}: ${detail}`);
+    throw new Error(`Unable to read ${configPath}: ${getErrorMessage(err)}`);
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    throw new Error(`Invalid JSON in ${configPath}: ${detail}`);
+    throw new Error(`Invalid JSON in ${configPath}: ${getErrorMessage(err)}`);
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -141,50 +134,52 @@ export async function waitForServerHealth(
   return false;
 }
 
-export async function sendInvalidation(options: {
+export interface WorkspaceStatus {
+  ok: boolean;
+  /** What the changed file is to the site, such as `content`; missing when the site doesn't use it. */
+  kind?: string | null;
+  /** What is wrong with the whole site, such as a spec that can't be read. */
+  problem?: string | null;
+  /** What is wrong with the changed page, such as a tag that is never closed. */
+  pageProblem?: string | null;
+}
+
+/** Tells the preview that a file changed; without a path, only asks what is wrong with the workspace. */
+export async function requestWorkspaceStatus(options: {
   port: number;
   token: string;
-  kind: InvalidationKind;
-  path: string;
-  fetchImpl?: typeof fetch;
-}): Promise<boolean> {
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const url = `http://127.0.0.1:${options.port}/_dai/api/local-invalidate`;
+  changedPath?: string;
+}): Promise<WorkspaceStatus> {
   try {
-    const response = await fetchImpl(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${options.token}`,
-      },
-      body: JSON.stringify({
-        kind: options.kind,
-        path: toPosixPath(options.path),
+    const response = await fetch(`http://127.0.0.1:${options.port}/_dai/api/local-invalidate`, {
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${options.token}` },
+      ...(options.changedPath !== undefined && {
+        method: 'POST',
+        body: JSON.stringify({ path: options.changedPath }),
       }),
     });
-    return response.ok;
+    if (!response.ok) return { ok: false };
+    const { kind, problem, pageProblem } = (await response.json()) as Omit<WorkspaceStatus, 'ok'>;
+    return { ok: true, kind, problem, pageProblem };
   } catch {
-    return false;
+    return { ok: false };
   }
 }
 
 export function createInvalidationDebouncer(options: {
   delayMs?: number;
-  send: (payload: { kind: InvalidationKind; path: string }) => void | Promise<unknown>;
+  send: (changedPath: string) => void | Promise<unknown>;
 }) {
   const delayMs = options.delayMs ?? INVALIDATE_DEBOUNCE_MS;
   const timers = new Map<string, NodeJS.Timeout>();
 
   return {
-    schedule(kind: InvalidationKind, relPath: string): void {
+    schedule(relPath: string): void {
       const normalized = toPosixPath(relPath);
-      const existing = timers.get(normalized);
-      if (existing) {
-        clearTimeout(existing);
-      }
+      clearTimeout(timers.get(normalized));
       const timer = setTimeout(() => {
         timers.delete(normalized);
-        void options.send({ kind, path: normalized });
+        void options.send(normalized);
       }, delayMs);
       timers.set(normalized, timer);
     },
@@ -197,17 +192,28 @@ export function createInvalidationDebouncer(options: {
   };
 }
 
-function getLanIp(): string | null {
-  const interfaces = os.networkInterfaces();
-  for (const entries of Object.values(interfaces)) {
-    if (!entries) continue;
-    for (const entry of entries) {
-      if (entry.family === 'IPv4' && !entry.internal) {
-        return entry.address;
-      }
-    }
-  }
-  return null;
+/** Runs `actions[key]` for each key press until the returned function gives the keyboard back. */
+function listenForKeys(actions: Record<string, () => void>): () => void {
+  const { stdin } = process;
+  const onKeys = (keys: Buffer) => {
+    for (const key of keys.toString()) actions[key.toLowerCase()]?.();
+  };
+  stdin.setRawMode(true);
+  stdin.resume();
+  stdin.on('data', onKeys);
+  return () => {
+    stdin.off('data', onKeys);
+    stdin.setRawMode(false);
+    stdin.pause();
+  };
+}
+
+/** This computer's addresses on every network it is on: Wi-Fi, but also a VPN or Docker, which nothing tells apart. */
+function getNetworkAddresses(): string[] {
+  return Object.values(os.networkInterfaces())
+    .flatMap((entries) => entries ?? [])
+    .filter(({ family, internal }) => family === 'IPv4' && !internal)
+    .map(({ address }) => address);
 }
 
 function terminateChild(child: ChildProcess): Promise<void> {
@@ -238,194 +244,176 @@ function terminateChild(child: ChildProcess): Promise<void> {
   });
 }
 
+interface PreviewServer {
+  child: ChildProcess;
+  /** The last error output, for when the server stops by itself. */
+  readErrorOutput: () => string;
+}
+
+function startPreviewServer(options: {
+  clientDir: string;
+  docsDir: string;
+  port: number;
+  host: boolean;
+  token: string;
+}): PreviewServer {
+  const child = spawn(process.execPath, [path.join(options.clientDir, 'server.js')], {
+    cwd: options.clientDir,
+    env: createPreviewEnv(process.env, {
+      DOCAI_LOCAL_MODE: '1',
+      DOCAI_WORKSPACE_DIR: options.docsDir,
+      DOCAI_LOCAL_TOKEN: options.token,
+      DOCAI_SPEC_CACHE_DIR: getSpecCacheDir(),
+      // The App requires one to start. A preview has no sign-in, so nobody ever holds a session for it.
+      SESSION_SECRET: randomUUID(),
+      PORT: String(options.port),
+      HOSTNAME: options.host ? '0.0.0.0' : '127.0.0.1',
+    }),
+    // Its log is left out: a pipe nobody reads fills up and blocks the server.
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+
+  let errorOutput = '';
+  child.stderr?.on('data', (chunk: Buffer) => {
+    errorOutput = (errorOutput + chunk.toString()).slice(-MAX_ERROR_OUTPUT_LENGTH);
+  });
+  return { child, readErrorOutput: () => errorOutput.trim() };
+}
+
+/** Starts the server and waits until it answers; throws with its error output when it doesn't. */
+async function startHealthyPreviewServer(options: Parameters<typeof startPreviewServer>[0]): Promise<PreviewServer> {
+  const server = startPreviewServer(options);
+  const hasExited = () => server.child.exitCode !== null || server.child.signalCode !== null;
+  if (await waitForServerHealth(options.port, { hasChildExited: hasExited })) return server;
+
+  const reason = hasExited()
+    ? `The preview stopped while starting (code ${server.child.exitCode ?? server.child.signalCode}).`
+    : `The preview did not answer on port ${options.port} within ${HEALTH_TIMEOUT_MS / 1000} seconds.`;
+  await terminateChild(server.child);
+  throw new Error([reason, server.readErrorOutput()].filter(Boolean).join('\n'));
+}
+
+/** Prints what each saved file did to the preview. A problem with the site is only repeated for a file that could fix it. */
+function createChangeReporter(server: { port: number; token: string }) {
+  const brokenPages = new Set<string>();
+  let siteProblem: string | null = null;
+
+  return async (changedPath?: string): Promise<void> => {
+    const startedAt = Date.now();
+    const { ok, kind, problem = null, pageProblem } = await requestWorkspaceStatus({ ...server, changedPath });
+    if (!ok) {
+      if (changedPath) printProblem(`Could not reload ${changedPath}`);
+      return;
+    }
+
+    const isSiteFixed = siteProblem !== null && problem === null;
+    const isProblemNews = problem !== null && (problem !== siteProblem || kind === 'config');
+    siteProblem = problem;
+    if (isProblemNews) printProblem(problem);
+    if (!changedPath || !kind) return;
+
+    if (pageProblem) {
+      brokenPages.add(changedPath);
+      printProblem(pageProblem);
+    } else if (!isProblemNews) {
+      printReload(changedPath, kind, Date.now() - startedAt, brokenPages.delete(changedPath) || isSiteFixed);
+    }
+  };
+}
+
+function watchWorkspace(docsDir: string, onChange: (relativePath: string) => void): FSWatcher {
+  const toRelativePath = (filePath: string) => path.relative(docsDir, filePath);
+  const watcher = chokidar.watch(docsDir, {
+    ignoreInitial: true,
+    ignored: (filePath) => isIgnoredWorkspacePath(toRelativePath(filePath)),
+  });
+  for (const event of ['add', 'change', 'unlink'] as const) {
+    watcher.on(event, (filePath) => onChange(toRelativePath(filePath)));
+  }
+  return watcher;
+}
+
 export async function runDevCommand(
   directory: string | undefined,
   options: DevCommandOptions = {},
 ): Promise<number> {
-  const requestedDir = directory ?? process.cwd();
-  let docsDir: string;
-  try {
-    ({ docsDir } = validateWorkspaceDirectory(requestedDir));
-  } catch (err) {
-    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
-    return 1;
-  }
-
-  const requestedPort = options.port ?? DEFAULT_PORT;
+  const startedAt = Date.now();
   const host = Boolean(options.host);
+  const requestedPort = options.port ?? DEFAULT_PORT;
+  const token = randomUUID();
+  // Asked for while the preview starts, so it never waits for npm.
+  const newerVersion = findNewerVersion();
 
-  let client: Awaited<ReturnType<typeof ensureClient>>;
+  let docsDir: string;
+  let port: number;
+  let server: PreviewServer;
   try {
-    client = await ensureClient({
-      localClientPath: options.localClient,
-      logger: {
-        info: (message) => console.log(message),
-        warn: (message) => console.warn(message),
+    ({ docsDir } = validateWorkspaceDirectory(directory ?? process.cwd()));
+    ({ port, server } = await withProgress(
+      'Starting your preview',
+      async () => {
+        const [clientDir, availablePort] = await Promise.all([
+          ensureClient({ localClientPath: options.localClient }),
+          findAvailablePort(requestedPort, { host }),
+        ]);
+        const started = await startHealthyPreviewServer({ clientDir, docsDir, port: availablePort, host, token });
+        return { port: availablePort, server: started };
       },
-    });
-  } catch (err) {
-    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+      { withWordmark: true },
+    ));
+  } catch (error) {
+    printError(getErrorMessage(error));
     return 1;
   }
 
-  let resolvedPort: number;
-  try {
-    resolvedPort = await findAvailablePort(requestedPort, { host, maxAttempts: 21 });
-  } catch (err) {
-    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
-    return 1;
-  }
-
-  if (resolvedPort !== requestedPort) {
-    console.log(`Port ${requestedPort} is in use; using port ${resolvedPort} instead.`);
-  }
-
-  const localToken = randomUUID();
-  const serverEntry = path.join(client.serverDir, 'server.js');
-
-  const child = spawn(process.execPath, [serverEntry], {
-    cwd: client.serverDir,
-    env: {
-      ...process.env,
-      NODE_ENV: 'production',
-      DOCAI_LOCAL_MODE: '1',
-      DOCAI_WORKSPACE_DIR: docsDir,
-      DOCAI_LOCAL_TOKEN: localToken,
-      PORT: String(resolvedPort),
-      HOSTNAME: host ? '0.0.0.0' : '127.0.0.1',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
+  const localUrl = `http://localhost:${port}`;
+  if (port !== requestedPort) console.log(dim(`  Port ${requestedPort} is in use, so this preview is on ${port}.\n`));
+  printPreviewReady({
+    localUrl,
+    networkUrls: host ? getNetworkAddresses().map((address) => `http://${address}:${port}`) : null,
+    docsDir,
+    startupMs: Date.now() - startedAt,
   });
 
-  let stderrBuffer = '';
-  let childExited = false;
-  let childExitCode: number | null = null;
+  if (shouldOpenBrowser(Boolean(options.noOpen))) openBrowser(localUrl);
 
-  child.stderr?.on('data', (chunk: Buffer | string) => {
-    const text = chunk.toString();
-    stderrBuffer += text;
-    if (stderrBuffer.length > 16_384) {
-      stderrBuffer = stderrBuffer.slice(-16_384);
-    }
-  });
+  const hasKeyboard = isInteractive && Boolean(process.stdin.isTTY);
+  if (hasKeyboard) printShortcuts();
 
-  child.stdout?.on('data', () => {
-    // Drain stdout so the child never blocks on a full pipe buffer.
-  });
+  const reportChange = createChangeReporter({ port, token });
+  const debouncer = createInvalidationDebouncer({ send: reportChange });
+  const watcher = watchWorkspace(docsDir, debouncer.schedule);
 
-  child.once('exit', (code) => {
-    childExited = true;
-    childExitCode = code;
-  });
-
-  const healthy = await waitForServerHealth(resolvedPort, {
-    timeoutMs: HEALTH_TIMEOUT_MS,
-    pollIntervalMs: HEALTH_POLL_INTERVAL_MS,
-    hasChildExited: () => childExited,
-  });
-
-  if (!healthy) {
-    await terminateChild(child);
-    if (stderrBuffer.trim()) {
-      console.error(stderrBuffer.trim());
-    }
-    if (childExited) {
-      console.error(
-        `Error: preview server exited early (code ${childExitCode ?? 'unknown'}) before becoming ready.`,
-      );
-    } else {
-      console.error(
-        `Error: preview server did not respond to health check on port ${resolvedPort} within ${HEALTH_TIMEOUT_MS / 1000}s.`,
-      );
-    }
-    return 1;
-  }
-
-  const localUrl = `http://localhost:${resolvedPort}`;
-  console.log(`\n  ${CLI_NAME} dev server ready (client: ${client.version})\n`);
-  console.log(`  Local:    ${localUrl}`);
-  if (host) {
-    const lanIp = getLanIp();
-    if (lanIp) {
-      console.log(`  Network:  http://${lanIp}:${resolvedPort}`);
-    }
-  }
-  console.log(`  Watching: ${docsDir}\n`);
-
-  if (shouldOpenBrowser(Boolean(options.noOpen))) {
-    openBrowser(localUrl);
-  }
-
-  void checkForUpdateNotice().catch(() => {});
-
-  const debouncer = createInvalidationDebouncer({
-    delayMs: INVALIDATE_DEBOUNCE_MS,
-    send: async ({ kind, path: relPath }) => {
-      const ok = await sendInvalidation({
-        port: resolvedPort,
-        token: localToken,
-        kind,
-        path: relPath,
-      });
-      if (ok) {
-        console.log(`  reloaded (${kind}): ${relPath}`);
-      }
-    },
-  });
-
-  const watcher: FSWatcher = chokidar.watch(docsDir, {
-    ignoreInitial: true,
-    persistent: true,
-    ignored: (filePath) => {
-      const rel = path.relative(docsDir, filePath);
-      if (!rel || rel.startsWith('..')) return false;
-      return isIgnoredWorkspacePath(rel);
-    },
-  });
-
-  const onFsEvent = (filePath: string) => {
-    const rel = path.relative(docsDir, filePath);
-    if (!rel || rel.startsWith('..')) return;
-    const kind = classifyWorkspacePath(rel);
-    if (!kind) return;
-    debouncer.schedule(kind, rel);
+  const showUpdateNotice = async () => {
+    const version = await newerVersion;
+    if (version) printUpdateNotice(getCliVersion(), version);
   };
-
-  watcher.on('add', onFsEvent);
-  watcher.on('change', onFsEvent);
-  watcher.on('unlink', onFsEvent);
+  void showUpdateNotice();
+  void reportChange();
 
   return new Promise<number>((resolve) => {
-    let shuttingDown = false;
-
-    const cleanup = async (exitCode: number) => {
-      if (shuttingDown) return;
-      shuttingDown = true;
-      process.off('SIGINT', onSigInt);
-      process.off('SIGTERM', onSigTerm);
+    let isShuttingDown = false;
+    const shutDown = async (exitCode: number) => {
+      if (isShuttingDown) return;
+      isShuttingDown = true;
+      for (const signal of SHUTDOWN_SIGNALS) process.off(signal, quit);
+      stopListening?.();
       debouncer.cancelAll();
-      await watcher.close().catch(() => {});
-      await terminateChild(child);
+      await Promise.all([watcher.close(), terminateChild(server.child)]);
       resolve(exitCode);
     };
+    const quit = () => void shutDown(0);
 
-    const onSigInt = () => {
-      void cleanup(0);
-    };
-    const onSigTerm = () => {
-      void cleanup(0);
-    };
+    const stopListening = hasKeyboard
+      ? listenForKeys({ o: () => openBrowser(localUrl), c: () => console.clear(), q: quit, '\x03': quit })
+      : undefined;
+    for (const signal of SHUTDOWN_SIGNALS) process.on(signal, quit);
 
-    process.on('SIGINT', onSigInt);
-    process.on('SIGTERM', onSigTerm);
-
-    child.once('exit', (code) => {
-      if (!shuttingDown) {
-        if (stderrBuffer.trim() && code !== 0) {
-          console.error(stderrBuffer.trim());
-        }
-        void cleanup(code ?? 0);
-      }
+    server.child.once('exit', (code) => {
+      if (isShuttingDown) return;
+      printError(`The preview stopped unexpectedly. Run ${CLI_NAME} dev again.`);
+      if (server.readErrorOutput()) console.error(server.readErrorOutput());
+      void shutDown(code || 1);
     });
   });
 }

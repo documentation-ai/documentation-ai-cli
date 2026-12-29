@@ -19,6 +19,7 @@ export default defineConfig({
   define: {
     __CLI_VERSION__: JSON.stringify(packageJson.version),
   },
+  external: ['@vvago/vale'],
   onSuccess: async () => {
     chmodSync('dist/cli.js', 0o755);
   },

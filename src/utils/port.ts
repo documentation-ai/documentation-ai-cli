@@ -1,5 +1,8 @@
 import net from 'node:net';
 
+const LOOPBACK_ADDRESSES = ['127.0.0.1', '::1'];
+const CONNECT_TIMEOUT_MS = 300;
+
 export interface FindAvailablePortOptions {
   host?: boolean;
   maxAttempts?: number;
@@ -32,6 +35,28 @@ function canListenOnPort(port: number, bindHost: string): Promise<boolean> {
   });
 }
 
+/**
+ * Whether another app answers on the port. Listening on 127.0.0.1 succeeds beside an app
+ * listening on every address or on ::1, and `localhost` would then open that app.
+ */
+function isPortAnswering(port: number, address: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host: address, timeout: CONNECT_TIMEOUT_MS });
+    const settle = (isAnswering: boolean) => {
+      socket.destroy();
+      resolve(isAnswering);
+    };
+    socket.once('connect', () => settle(true));
+    socket.once('timeout', () => settle(false));
+    socket.once('error', () => settle(false));
+  });
+}
+
+async function isPortAvailable(port: number, bindHost: string): Promise<boolean> {
+  const answers = await Promise.all(LOOPBACK_ADDRESSES.map((address) => isPortAnswering(port, address)));
+  return !answers.includes(true) && canListenOnPort(port, bindHost);
+}
+
 export async function findAvailablePort(
   startPort: number,
   options: FindAvailablePortOptions = {},
@@ -46,8 +71,7 @@ export async function findAvailablePort(
   for (let offset = 0; offset < maxAttempts; offset += 1) {
     const candidate = startPort + offset;
     if (candidate > 65535) break;
-    const available = await canListenOnPort(candidate, bindHost);
-    if (available) {
+    if (await isPortAvailable(candidate, bindHost)) {
       return candidate;
     }
   }
