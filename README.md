@@ -7,7 +7,7 @@ Preview and check your [Documentation.AI](https://documentation.ai) documentatio
 You need Node.js 20 or later.
 
 ```sh
-npm install -g @documentation-ai/cli
+npm install -g @documentation.ai/cli
 ```
 
 Then, in the folder with your `documentation.json`:
@@ -34,9 +34,9 @@ dai dev
 dai update
 ```
 
-`npm update -g @documentation-ai/cli` does the same. `dai dev` tells you when a newer version is out, and never stops you from working on the one you have.
+`npm update -g @documentation.ai/cli` does the same. `dai dev` tells you when a newer version is out, and never stops you from working on the one you have.
 
-In a project that lists `dai` as a dependency, run `npm install @documentation-ai/cli@latest`. While the version starts with `0.`, npm's `npm update` does not move a project to the next minor version.
+In a project that lists `dai` as a dependency, run `npm install @documentation.ai/cli@latest`. While the version starts with `0.`, npm's `npm update` does not move a project to the next minor version.
 
 ## Preview
 
@@ -85,7 +85,7 @@ They check the pages your site publishes: those in the navigation, hidden pages 
 With `--json`, every check prints `ok`, the `directory` it checked and a `summary`, and names a file as `file`. When it could not run, it prints `ok: false` and the `error`.
 
 ```sh
-npx @documentation-ai/cli validate --json
+npx @documentation.ai/cli validate --json
 ```
 
 ## Connect your AI agent
@@ -108,7 +108,7 @@ It leaves an existing connection as it is, and you sign in, or sign up, in the b
 | `--mcp` | Add the MCP server instead of the official plugin or connector (Claude Code, Codex and Cursor) |
 | `--json` | Print the result as JSON |
 
-**For agents:** run `npx @documentation-ai/cli setup <app> --json` with the app you run in. It never asks a question. Pass the `steps` on to the person, and continue with [setup.md](https://documentation.ai/docs/setup.md) once they have signed in.
+**For agents:** run `npx @documentation.ai/cli setup <app> --json` with the app you run in. It never asks a question. Pass the `steps` on to the person, and continue with [setup.md](https://documentation.ai/docs/setup.md) once they have signed in.
 
 ## Environment variables
 

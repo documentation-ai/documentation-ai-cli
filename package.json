@@ -1,5 +1,5 @@
 {
-  "name": "@documentation-ai/cli",
+  "name": "@documentation.ai/cli",
   "version": "0.1.0",
   "description": "Preview and check your Documentation.AI documentation from the terminal",
   "keywords": [
