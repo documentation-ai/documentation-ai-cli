@@ -48,5 +48,5 @@ Without `preview/`, `dai dev` needs `--preview-app <folder>`, and the tests that
 
 1. Raise `version` in `package.json`, and merge it.
 2. Commit everything here and in the App repository: the release stops otherwise.
-3. Run `npm login` with an account that can publish `@documentation-ai`.
+3. Run `npm login` with an account that can publish `@documentation.ai`.
 4. Run `npm run release -- --dry-run`, then `npm run release`.

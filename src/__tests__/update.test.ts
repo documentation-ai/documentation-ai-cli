@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { detectPackageManager, findOwningProject, runUpdateCommand } from '../commands/update.js';
 import { findNewerVersion, isNewerVersion } from '../utils/notifier.js';
 
-const GLOBAL_SCRIPT = '/usr/local/lib/node_modules/@documentation-ai/cli/dist/cli.js';
+const GLOBAL_SCRIPT = '/usr/local/lib/node_modules/@documentation.ai/cli/dist/cli.js';
 const respondWithVersion = (version: string) => vi.fn<typeof fetch>(async () => Response.json({ version }));
 
 describe('update', () => {
@@ -54,17 +54,17 @@ describe('update', () => {
     const options = { scriptPath: GLOBAL_SCRIPT, currentVersion: '0.1.0', fetchImpl: respondWithVersion('0.2.0') };
 
     expect(await runUpdateCommand({ ...options, runInstall })).toBe(0);
-    expect(runInstall).toHaveBeenCalledWith('npm', ['install', '-g', '@documentation-ai/cli@latest']);
+    expect(runInstall).toHaveBeenCalledWith('npm', ['install', '-g', '@documentation.ai/cli@latest']);
     expect(readOutput(logSpy)).toContain('Updated from v0.1.0 to v0.2.0');
 
     runInstall.mockRejectedValueOnce(new Error('EACCES'));
     expect(await runUpdateCommand({ ...options, runInstall })).toBe(2);
-    expect(readOutput(errorSpy)).toContain('npm install -g @documentation-ai/cli@latest');
+    expect(readOutput(errorSpy)).toContain('npm install -g @documentation.ai/cli@latest');
   });
 
   it("leaves a project's own copy to the project", async () => {
     const project = mkdtempSync(path.join(os.tmpdir(), 'dai-project-'));
-    const scriptPath = path.join(project, 'node_modules/@documentation-ai/cli/dist/cli.js');
+    const scriptPath = path.join(project, 'node_modules/@documentation.ai/cli/dist/cli.js');
     mkdirSync(path.dirname(scriptPath), { recursive: true });
     writeFileSync(path.join(project, 'package.json'), '{}');
     const runInstall = vi.fn(async () => {});
@@ -74,7 +74,7 @@ describe('update', () => {
     const fetchImpl = respondWithVersion('0.2.0');
     expect(await runUpdateCommand({ scriptPath, currentVersion: '0.1.0', fetchImpl, runInstall })).toBe(0);
     expect(runInstall).not.toHaveBeenCalled();
-    expect(readOutput(logSpy)).toContain('npm install @documentation-ai/cli@latest');
+    expect(readOutput(logSpy)).toContain('npm install @documentation.ai/cli@latest');
     rmSync(project, { recursive: true, force: true });
   });
 });

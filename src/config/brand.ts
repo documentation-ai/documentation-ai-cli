@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CLI_NAME = 'dai';
-export const PACKAGE_NAME = '@documentation-ai/cli';
+export const PACKAGE_NAME = '@documentation.ai/cli';
 export const HOME_DIR_NAME = '.dai';
 
 export const ENV_KEYS = {
