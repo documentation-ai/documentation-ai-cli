@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/lint/valeConfig.ts.
 /**
  * Decides which configuration a documentation is linted with, and refuses one
  * that would make Vale read or run anything outside the documentation.

@@ -32,7 +32,7 @@ export const AGENT_APPS: Record<string, AgentApp> = {
     isFound: () => existsSync(getCursorFolder()),
     setUp: ({ useMcpServer }) => {
       const userConfig = path.join(getCursorFolder(), 'mcp.json');
-      const signInStep = "open Cursor's MCP settings and sign in to Documentation.AI. Sign up there if you have no account";
+      const signInStep = "Open Cursor's MCP settings and sign in to Documentation.AI. Sign up there if you have no account";
       const existingSetup = findExistingSetup([userConfig, path.resolve('.cursor/mcp.json')], signInStep);
       if (existingSetup) {
         const { detail } = existingSetup;
@@ -40,7 +40,7 @@ export const AGENT_APPS: Record<string, AgentApp> = {
       }
       if (useMcpServer) {
         const name = addMcpServerToConfig(userConfig, 'mcpServers', { url: MCP_SERVER_URL });
-        return { status: 'added', detail: `Added ${name} to ${formatPath(userConfig)}`, steps: [`Next, ${signInStep}`] };
+        return { status: 'added', detail: `Added ${name} to ${formatPath(userConfig)}`, steps: [signInStep] };
       }
       return {
         status: 'action',
@@ -56,7 +56,7 @@ export const AGENT_APPS: Record<string, AgentApp> = {
     isFound: () => isCommandFound('codex'),
     setUp: ({ useMcpServer }) => {
       const config = path.join(process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'), 'config.toml');
-      const existingSetup = findExistingSetup([config], 'run codex mcp login with the name it has there');
+      const existingSetup = findExistingSetup([config], 'Run codex mcp login with the name it has there');
       if (existingSetup) return existingSetup;
       // Codex opens the browser and waits for the sign-in, so an agent that ran this would hang.
       if (useMcpServer) {
@@ -80,11 +80,11 @@ export const AGENT_APPS: Record<string, AgentApp> = {
     setUp: () => {
       const userConfig = path.join(getVsCodeUserFolder(), 'mcp.json');
       const getSignInStep = (server: string) =>
-        `run "MCP: List Servers" from the Command Palette, start ${server} and sign in. Sign up there if you have no account`;
+        `Run "MCP: List Servers" from the Command Palette, start ${server} and sign in. Sign up there if you have no account`;
       const existingSetup = findExistingSetup([userConfig, path.resolve('.vscode/mcp.json')], getSignInStep('Documentation.AI'));
       if (existingSetup) return existingSetup;
       const name = addMcpServerToConfig(userConfig, 'servers', { type: 'http', url: MCP_SERVER_URL });
-      return { status: 'added', detail: `Added ${name} to ${formatPath(userConfig)}`, steps: [`Next, ${getSignInStep(name)}`] };
+      return { status: 'added', detail: `Added ${name} to ${formatPath(userConfig)}`, steps: [getSignInStep(name)] };
     },
   },
   claude: {

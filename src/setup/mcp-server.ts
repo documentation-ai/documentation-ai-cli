@@ -21,11 +21,11 @@ export function pickServerName(takenNames: string[]): string {
   return name;
 }
 
-/** The result for an app whose configuration has our server already. Whether the person signed in is not in there. */
+/** The result for an app whose configuration has our server already. It doesn't say whether the person signed in. */
 export function findExistingSetup(configFiles: string[], signInStep: string): SetupResult | undefined {
   const configFile = configFiles.find((file) => existsSync(file) && mentionsMcpServer(readFileSync(file, 'utf8')));
   if (!configFile) return undefined;
-  return { status: 'added', detail: `Already in ${formatPath(configFile)}`, steps: [`If you have not signed in yet: ${signInStep}`] };
+  return { status: 'added', detail: `Already in ${formatPath(configFile)}. If you signed in before, you are done`, steps: [signInStep] };
 }
 
 /** Adds our server to an app's JSON configuration, keeps everything else in it, and returns the name it got. */

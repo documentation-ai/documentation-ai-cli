@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/helpers/mdx-parser.ts.
 import { compile } from '@mdx-js/mdx';
 
 import { remarkPluginsFor, type MdxConfig } from './mdx-config.js';

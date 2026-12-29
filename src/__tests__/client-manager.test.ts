@@ -61,9 +61,9 @@ describe('ensureClient', () => {
     await expect(ensureClient({ archivePath, env })).rejects.toThrow(/Reinstall it/);
   });
 
-  it('uses --local-client as it is, and rejects a folder without server.js', async () => {
+  it('uses --preview-app as it is, and rejects a folder without server.js', async () => {
     writeFileSync(path.join(root, 'server.js'), '');
-    expect(await ensureClient({ localClientPath: root, env })).toBe(root);
-    await expect(ensureClient({ localClientPath: path.join(root, 'none'), env })).rejects.toThrow(/server\.js/);
+    expect(await ensureClient({ previewAppPath: root, env })).toBe(root);
+    await expect(ensureClient({ previewAppPath: path.join(root, 'none'), env })).rejects.toThrow(/server\.js/);
   });
 });

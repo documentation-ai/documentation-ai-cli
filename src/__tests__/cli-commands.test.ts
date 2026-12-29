@@ -80,34 +80,27 @@ describe('CLI wiring for validate, broken-links, and lint', () => {
     expect(await main(['broken-links', '--unknown-flag'])).toBe(2);
     expect(await main(['lint', '--unknown-flag'])).toBe(2);
 
-    expect(errSpy).toHaveBeenCalled();
+    const output = errSpy.mock.calls.map((call) => String(call[0])).join('\n');
+    expect(output).toContain("Unknown option '--unknown-flag'.");
+    expect(output).not.toContain('positional argument');
   });
 
-  it('returns exit code 2 on invalid --format value', async () => {
-    const dir = makeCleanWorkspace();
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    expect(await main(['validate', dir, '--format', 'xml'])).toBe(2);
-    expect(await main(['broken-links', dir, '--format', 'xml'])).toBe(2);
-    expect(await main(['lint', dir, '--format', 'xml'])).toBe(2);
-  });
-
-  it('runs validate, broken-links, and lint with --format json without calling update notifier', async () => {
+  it('runs validate, broken-links, and lint with --json without calling update notifier', async () => {
     const dir = makeCleanWorkspace();
     const notifierSpy = vi.spyOn(notifier, 'findNewerVersion');
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    const validateCode = await main(['validate', dir, '--format', 'json']);
+    const validateCode = await main(['validate', dir, '--json']);
     const validateJson = JSON.parse(String(logSpy.mock.calls.at(-1)?.[0]));
     expect(validateCode).toBe(0);
     expect(validateJson.ok).toBe(true);
 
-    const linksCode = await main(['broken-links', dir, '--format', 'json']);
+    const linksCode = await main(['broken-links', dir, '--json']);
     const linksJson = JSON.parse(String(logSpy.mock.calls.at(-1)?.[0]));
     expect(linksCode).toBe(0);
     expect(linksJson.summary.problems).toBe(0);
 
-    const lintCode = await main(['lint', dir, '--offline', '--format', 'json']);
+    const lintCode = await main(['lint', dir, '--offline', '--json']);
     const lintJson = JSON.parse(String(logSpy.mock.calls.at(-1)?.[0]));
     expect(lintCode).toBe(0);
     expect(lintJson.ok).toBe(true);
@@ -123,10 +116,10 @@ describe('CLI wiring for validate, broken-links, and lint', () => {
     expect(JSON.parse(String(logSpy.mock.calls.at(-1)?.[0])).summary.filesChecked).toBeGreaterThan(0);
 
     expect(await main(['broken-links', dir, '--files', 'intro.mdx', '--skip-anchors', '--json'])).toBe(0);
-    expect(JSON.parse(String(logSpy.mock.calls.at(-1)?.[0])).summary.checkedFiles).toBe(1);
+    expect(JSON.parse(String(logSpy.mock.calls.at(-1)?.[0])).summary.filesChecked).toBe(1);
 
     expect(await main(['lint', dir, '--files', 'intro.mdx', '--min-severity', 'warning', '--fail-on', 'warning', '--json'])).toBe(0);
-    expect(JSON.parse(String(logSpy.mock.calls.at(-1)?.[0])).pagesLinted).toBe(1);
+    expect(JSON.parse(String(logSpy.mock.calls.at(-1)?.[0])).summary.filesChecked).toBe(1);
   });
 
   it('rejects escaping --files path with exit code 2', async () => {

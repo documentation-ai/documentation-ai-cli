@@ -15,8 +15,8 @@ import {
 } from '../helpers/page-source.js';
 import { getErrorMessage } from '../utils/errors.js';
 import { statConfinedFile } from '../utils/workspace-files.js';
-import { checkPublishedMedia } from './asset-checks.js';
-import type { ValidationFinding } from './types.js';
+import { checkLocalMedia } from './asset-checks.js';
+import type { ValidationFinding } from './validate.types.js';
 
 /**
  * Custom MDX components supported by Documentation.AI.
@@ -416,7 +416,7 @@ function checkPageBody(docsDir: string, filePath: string, content: string, confi
 
   visit(ast, 'image', (node: { url?: string; position?: { start?: { line?: number } } }) => {
     if (typeof node.url === 'string') {
-      const mediaFinding = checkPublishedMedia(node.url, { file: filePath, line: node.position?.start?.line });
+      const mediaFinding = checkLocalMedia(node.url, { file: filePath, line: node.position?.start?.line });
       if (mediaFinding) findings.push(mediaFinding);
     }
   });
@@ -443,7 +443,7 @@ function checkPageBody(docsDir: string, filePath: string, content: string, confi
             MEDIA_ATTR_NAMES.has(attr.name) &&
             typeof attr.value === 'string'
           ) {
-            const mediaFinding = checkPublishedMedia(attr.value, { file: filePath, line });
+            const mediaFinding = checkLocalMedia(attr.value, { file: filePath, line });
             if (mediaFinding) findings.push(mediaFinding);
           }
         }

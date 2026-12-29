@@ -12,7 +12,7 @@ import { runLintCommand, type LintJsonOutput } from '../commands/lint.js';
 import { dropFindingsInsideAcceptedWords } from '../lint/acceptedWords.js';
 import { PROJECT_VOCABULARY_DIRECTORY } from '../lint/defaultConfig.js';
 import { UnsafeValeConfigError, prepareValeConfig } from '../lint/valeConfig.js';
-import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK } from '../utils/workspace-files.js';
+import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK } from '../utils/exit-codes.js';
 
 const tempDirs: string[] = [];
 
@@ -90,14 +90,14 @@ describe('dai lint command', () => {
 
     const payload = out.json();
     expect(payload.ok).toBe(true);
-    expect(payload.pagesLinted).toBe(1);
+    expect(payload.summary.filesChecked).toBe(1);
     expect(payload.valeVersion).toBeTruthy();
     expect(payload.unreadablePages).toEqual([]);
     expect(payload.findings.length).toBeGreaterThan(0);
     expect(payload.findings.some((f) => f.rule === 'Vale.Spelling' && f.severity === 'warning')).toBe(true);
-    expect(payload.summary.warnings).toBeGreaterThan(0);
-    expect(payload.summary.errors).toBe(0);
-    expect(payload.summary.warnings + payload.summary.errors + payload.summary.suggestions).toBe(
+    expect(payload.summary.warningCount).toBeGreaterThan(0);
+    expect(payload.summary.errorCount).toBe(0);
+    expect(payload.summary.warningCount + payload.summary.errorCount + payload.summary.suggestionCount).toBe(
       payload.findings.length,
     );
   });
@@ -110,7 +110,7 @@ describe('dai lint command', () => {
     const out = captureOutput();
     const code = await runLintCommand(docsDir, {
       failOn: 'warning',
-      format: 'json',
+      json: true,
       log: out.log,
       error: out.error,
     });
@@ -118,10 +118,10 @@ describe('dai lint command', () => {
     expect(code).toBe(EXIT_FINDINGS);
     const payload = out.json();
     expect(payload.ok).toBe(false);
-    expect(payload.summary.warnings).toBeGreaterThan(0);
+    expect(payload.summary.warningCount).toBeGreaterThan(0);
   });
 
-  it('sorts findings deterministically by path, line, column, and rule', async () => {
+  it('sorts findings deterministically by file, line, column, and rule', async () => {
     const docsDir = createDocsWorkspace({
       'b.mdx': '# B\n\nAnother zzzqqqtypo here.\n',
       'a.mdx': '# A\n\nFirst aaaqqqtypo and bbbqqqtypo.\n\nSecond cccqqqtypo.\n',
@@ -138,7 +138,7 @@ describe('dai lint command', () => {
     const { findings } = out.json();
     const sorted = [...findings].sort(
       (x, y) =>
-        x.path.localeCompare(y.path) ||
+        x.file.localeCompare(y.file) ||
         x.line - y.line ||
         x.column - y.column ||
         x.rule.localeCompare(y.rule),
@@ -169,7 +169,7 @@ describe('dai lint command', () => {
     expect(code).toBe(EXIT_OK);
     const payload = out.json();
     expect(payload.findings).toEqual([]);
-    expect(payload.summary).toEqual({ errors: 0, warnings: 0, suggestions: 0 });
+    expect(payload.summary).toMatchObject({ errorCount: 0, warningCount: 0, suggestionCount: 0 });
   });
 
   it('drops findings sitting inside an accepted word (ReDoS-safe matcher)', () => {
@@ -250,7 +250,7 @@ describe('dai lint command', () => {
       error: warnOut.error,
     });
     expect(warnCode).toBe(EXIT_FINDINGS);
-    expect(warnOut.json().summary).toEqual({ errors: 1, warnings: 1, suggestions: 0 });
+    expect(warnOut.json().summary).toMatchObject({ errorCount: 1, warningCount: 1, suggestionCount: 0 });
 
     const errOut = captureOutput();
     const errCode = await runLintCommand(docsDir, {
@@ -260,7 +260,7 @@ describe('dai lint command', () => {
       error: errOut.error,
     });
     expect(errCode).toBe(EXIT_FINDINGS);
-    expect(errOut.json().summary).toEqual({ errors: 1, warnings: 0, suggestions: 0 });
+    expect(errOut.json().summary).toMatchObject({ errorCount: 1, warningCount: 0, suggestionCount: 0 });
 
     const invalidOut = captureOutput();
     const invalidCode = await runLintCommand(docsDir, {
@@ -388,7 +388,7 @@ describe('dai lint command', () => {
       error: scopedOut.error,
     });
     expect(scopedCode).toBe(EXIT_OK);
-    expect(scopedOut.json().pagesLinted).toBe(1);
+    expect(scopedOut.json().summary.filesChecked).toBe(1);
     expect(scopedOut.json().findings).toEqual([]);
 
     const traversalOut = captureOutput();
@@ -457,7 +457,7 @@ describe('dai lint command', () => {
       error: localOut.error,
     });
     expect(localCode).toBe(EXIT_OK);
-    expect(localOut.json().pagesLinted).toBe(1);
+    expect(localOut.json().summary.filesChecked).toBe(1);
     expect(localOut.json().findings).toEqual([]);
   });
 
@@ -478,14 +478,14 @@ describe('dai lint command', () => {
     // A page that was not read is not a page without mistakes.
     expect(code).toBe(EXIT_FINDINGS);
     const payload = out.json();
-    expect(payload.pagesLinted).toBe(1);
+    expect(payload.summary.filesChecked).toBe(1);
     expect(payload.unreadablePages).toEqual([
-      { path: 'invalid-utf8.mdx', reason: 'The page is not UTF-8 text' },
-      { path: 'null-byte.mdx', reason: 'The page is not UTF-8 text' },
+      { file: 'invalid-utf8.mdx', reason: 'The page is not UTF-8 text' },
+      { file: 'null-byte.mdx', reason: 'The page is not UTF-8 text' },
     ]);
   });
 
-  it('returns exit code 2 for missing workspace, conflicting format flags, or invalid DAI_VALE_PATH', async () => {
+  it('returns exit code 2 for a missing workspace or an invalid DAI_VALE_PATH', async () => {
     const missingOut = captureOutput();
     const missingCode = await runLintCommand(join(tmpdir(), 'does-not-exist-dai-lint-xyz'), {
       log: missingOut.log,
@@ -494,16 +494,6 @@ describe('dai lint command', () => {
     expect(missingCode).toBe(EXIT_ERROR);
 
     const docsDir = createDocsWorkspace({ 'index.mdx': '# Hello\n' });
-    const conflictOut = captureOutput();
-    const conflictCode = await runLintCommand(docsDir, {
-      json: true,
-      format: 'text',
-      log: conflictOut.log,
-      error: conflictOut.error,
-    });
-    expect(conflictCode).toBe(EXIT_ERROR);
-    expect(conflictOut.errors[0]).toMatch(/not both/);
-
     process.env.DAI_VALE_PATH = join(tmpdir(), 'nonexistent-vale-binary');
     const badBinOut = captureOutput();
     const badBinCode = await runLintCommand(docsDir, {
@@ -520,7 +510,7 @@ describe('dai lint command', () => {
     const shownOut = captureOutput();
     const shownCode = await runLintCommand(docsDir, { json: true, minSeverity: 'error', failOn: 'warning', log: shownOut.log, error: shownOut.error });
     expect(shownCode).toBe(EXIT_FINDINGS);
-    expect(shownOut.json().summary.warnings).toBe(1);
+    expect(shownOut.json().summary.warningCount).toBe(1);
 
     const brokenVale = join(docsDir, 'vale');
     writeFileSync(brokenVale, '#!/bin/sh\necho "no rules" >&2\nexit 1\n', { mode: 0o755 });

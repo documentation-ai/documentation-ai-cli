@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/link-check/aggregate.ts.
 /**
  * Collapse findings into grouped problems by reason and targetKey.
  */

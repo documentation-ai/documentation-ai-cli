@@ -12,9 +12,9 @@ import { runVersionCommand } from './commands/version.js';
 import { CLI_NAME } from './config/brand.js';
 import { AGENT_APPS } from './setup/agent-apps.js';
 import { getErrorMessage } from './utils/errors.js';
+import { EXIT_ERROR, EXIT_OK } from './utils/exit-codes.js';
 import { printCommandHelp, printHelp } from './utils/help.js';
 import { printError } from './utils/terminal.js';
-import { EXIT_ERROR, EXIT_OK } from './utils/workspace-files.js';
 
 interface OptionBase {
   short?: string;
@@ -45,10 +45,7 @@ export interface Command {
 const FILES_OPTION: CommandOption = {
   type: 'string', value: 'paths', multiple: true, description: 'Only these files; repeat it or separate them with commas',
 };
-const OUTPUT_OPTIONS: Record<string, CommandOption> = {
-  format: { type: 'string', value: 'text|json', description: 'How to print the result (default: text)' },
-  json: { type: 'boolean', description: 'Same as --format json' },
-};
+const JSON_OPTION: CommandOption = { type: 'boolean', description: 'Print the result as JSON' };
 
 const COMMANDS: Record<string, Command> = {
   dev: {
@@ -58,14 +55,14 @@ const COMMANDS: Record<string, Command> = {
       port: { type: 'string', short: 'p', value: 'number', description: 'Port to use, or the next free one (default: 3000)' },
       host: { type: 'boolean', description: 'Let other devices on your network open the preview' },
       'no-open': { type: 'boolean', description: 'Do not open the browser' },
-      'local-client': { type: 'string', value: 'folder', description: 'Use a preview app you built yourself' },
+      'preview-app': { type: 'string', value: 'folder', description: 'Use a preview app you built yourself' },
     },
     run: (directory, values) =>
       runDevCommand(directory, {
         port: parsePort(values.port),
         host: values.host,
         noOpen: values['no-open'],
-        localClient: values['local-client'],
+        previewAppPath: values['preview-app'],
       }),
   },
   validate: {
@@ -75,7 +72,7 @@ const COMMANDS: Record<string, Command> = {
       files: FILES_OPTION,
       'skip-specs': { type: 'boolean', description: 'Do not check OpenAPI, AsyncAPI and GraphQL specs' },
       strict: { type: 'boolean', description: 'Fail on warnings too' },
-      ...OUTPUT_OPTIONS,
+      json: JSON_OPTION,
     },
     run: (directory, { 'skip-specs': skipSpecs, ...values }) => runValidateCommand(directory, { ...values, skipSpecs }),
   },
@@ -88,7 +85,7 @@ const COMMANDS: Record<string, Command> = {
       'skip-anchors': { type: 'boolean', description: 'Do not check #heading links' },
       'links-to': { type: 'string', value: 'page[#heading]', description: 'List every link to this page instead' },
       strict: { type: 'boolean', description: 'Fail on links that could not be checked too' },
-      ...OUTPUT_OPTIONS,
+      json: JSON_OPTION,
     },
     run: (directory, { 'check-external': checkExternal, 'skip-anchors': skipAnchors, 'links-to': linksTo, ...values }) =>
       runBrokenLinksCommand(directory, { ...values, checkExternal, skipAnchors, linksTo }),
@@ -101,7 +98,7 @@ const COMMANDS: Record<string, Command> = {
       'min-severity': { type: 'string', value: 'level', description: 'Show from suggestion, warning or error (default: suggestion)' },
       'fail-on': { type: 'string', value: 'level', description: 'Fail from suggestion, warning or error (default: error)' },
       offline: { type: 'boolean', description: 'Do not download the Vale packages your configuration names' },
-      ...OUTPUT_OPTIONS,
+      json: JSON_OPTION,
     },
     run: (directory, { 'min-severity': minSeverity, 'fail-on': failOn, ...values }) =>
       runLintCommand(directory, { ...values, minSeverity, failOn }),
@@ -111,7 +108,7 @@ const COMMANDS: Record<string, Command> = {
     argument: Object.keys(AGENT_APPS).join('|'),
     options: {
       mcp: { type: 'boolean', description: 'Add the MCP server instead of the official plugin or connector' },
-      json: { type: 'boolean', description: 'Print the result as JSON' },
+      json: JSON_OPTION,
     },
     run: (app, values) => runSetupCommand(app, values),
   },
@@ -136,12 +133,21 @@ function parsePort(value: string | undefined): number | undefined {
   return port;
 }
 
+/** Node's message for an unknown option goes on to explain `--`, which only hides the option that was mistyped. */
+function readArgs(config: ParseArgsConfig): ReturnType<typeof parseArgs> {
+  try {
+    return parseArgs(config);
+  } catch (error) {
+    throw new Error(getErrorMessage(error).replace(/\. To specify a positional argument .*$/s, '.'));
+  }
+}
+
 function parseCommandArgs(command: Command, args: string[]): { argument?: string; values: OptionValues } {
   const options: ParseArgsConfig['options'] = { help: { type: 'boolean', short: 'h' } };
   for (const [name, { type, short, ...rest }] of Object.entries(command.options)) {
     options[name] = { type, ...(short && { short }), multiple: 'multiple' in rest && rest.multiple };
   }
-  const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
+  const { values, positionals } = readArgs({ args, options, allowPositionals: true });
   const unexpected = positionals[command.argument ? 1 : 0];
   if (unexpected !== undefined) throw new Error(`Unexpected argument "${unexpected}".`);
   return { argument: positionals[0], values };

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { CLI_NAME, PACKAGE_NAME, getCliVersion } from '../config/brand.js';
 import { getErrorMessage } from '../utils/errors.js';
+import { EXIT_ERROR, EXIT_OK } from '../utils/exit-codes.js';
 import { fetchLatestNpmVersion, isNewerVersion } from '../utils/notifier.js';
 import { runCommand } from '../utils/run-command.js';
 import { bold, formatPath, printError, tone, withProgress } from '../utils/terminal.js';
@@ -57,11 +58,11 @@ export async function runUpdateCommand(options: UpdateCommandOptions = {}): Prom
     latestVersion = await withProgress('Checking for a newer version', () => fetchLatestNpmVersion(fetchImpl));
   } catch (error) {
     printError(`Could not check for a newer version: ${getErrorMessage(error)}`);
-    return 1;
+    return EXIT_ERROR;
   }
   if (!isNewerVersion(latestVersion, currentVersion)) {
     console.log(`${tone('✔', 'success')} You're on the latest version, ${bold(`v${currentVersion}`)}.`);
-    return 0;
+    return EXIT_OK;
   }
 
   const packageManager = detectPackageManager(scriptPath);
@@ -73,7 +74,7 @@ export async function runUpdateCommand(options: UpdateCommandOptions = {}): Prom
     const place = owningProject ? ` in ${formatPath(owningProject)}, which has ${CLI_NAME} as a dependency` : '';
     console.log(`${tone('▲', 'warning')} v${latestVersion} is out; this is v${currentVersion}. To update, run this${place}:`);
     console.log(`  ${bold(command)}`);
-    return 0;
+    return EXIT_OK;
   }
 
   const args = GLOBAL_INSTALL_ARGS[packageManager];
@@ -81,8 +82,8 @@ export async function runUpdateCommand(options: UpdateCommandOptions = {}): Prom
     await withProgress(`Updating to v${latestVersion}`, () => runInstall(packageManager, args));
   } catch (error) {
     printError(`The update failed: ${getErrorMessage(error)}`, `Run it yourself: ${packageManager} ${args.join(' ')}`);
-    return 1;
+    return EXIT_ERROR;
   }
   console.log(`${tone('✔', 'success')} Updated from v${currentVersion} to ${bold(`v${latestVersion}`)}.`);
-  return 0;
+  return EXIT_OK;
 }

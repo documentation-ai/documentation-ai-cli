@@ -5,7 +5,7 @@
 
 import { isWebAddress } from '../utils/workspace-files.js';
 import type { LinkLookup, Redirect } from './linkCheck.types.js';
-import { normalizePath } from './buildLookup.js';
+import { normalizePath } from '../helpers/navigation-pages.js';
 
 /** One address segment as written, undoing percent-encoding; a malformed escape is kept as it came. */
 function decodeSegment(segment: string): string {

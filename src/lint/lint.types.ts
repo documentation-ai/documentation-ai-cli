@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/lint/lint.types.ts.
 export type LintSeverity = 'suggestion' | 'warning' | 'error';
 
 /**

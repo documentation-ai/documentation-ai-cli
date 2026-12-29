@@ -3,9 +3,10 @@ import { stripVTControlCharacters } from 'node:util';
 
 type Rgb = readonly [red: number, green: number, blue: number];
 
-/** The amber of the logo's bar and the coral of the product, which every gradient runs between. */
+/** Documentation.AI's brand colour, `--brand` in the Dashboard. */
+const BRAND: Rgb = [236, 91, 91];
+/** The amber of the logo's bar. */
 const AMBER: Rgb = [234, 150, 9];
-const CORAL: Rgb = [236, 91, 91];
 const WHITE: Rgb = [255, 255, 255];
 const COLORS = {
   success: [74, 201, 126],
@@ -52,26 +53,24 @@ function mix(from: Rgb, to: Rgb, amount: number): Rgb {
   return [channel(0), channel(1), channel(2)];
 }
 
-/** Amber to coral along the text; `shineAt` adds a bright band around that column. */
-function gradient(text: string, shineAt = -Infinity): string {
-  const characters = [...text];
-  return characters
-    .map((character, column) => {
-      if (character === ' ') return character;
-      const base = mix(AMBER, CORAL, column / Math.max(1, characters.length - 1));
-      const shine = Math.max(0, 1 - Math.abs(column - shineAt) / SHINE_RADIUS);
-      return paint(character, mix(base, WHITE, shine * 0.85));
-    })
-    .join('');
+const paintColumns = (text: string, getColor: (column: number) => Rgb): string =>
+  [...text].map((character, column) => (character === ' ' ? character : paint(character, getColor(column)))).join('');
+
+/** The brand colour with a bright band around the column. */
+function getShineColor(column: number, shineAt: number): Rgb {
+  const shine = Math.max(0, 1 - Math.abs(column - shineAt) / SHINE_RADIUS);
+  return mix(BRAND, WHITE, shine * 0.85);
 }
 
 const getColumns = (): number => process.stdout.columns ?? 80;
 const fitsWordmark = (): boolean => getColumns() > WORDMARK[0].length + 4;
 
-export function renderWordmark(shineAt?: number): string[] {
+/** The product's name in the brand colour. `shineAt` moves a bright band across it. */
+export function renderWordmark(shineAt = -Infinity): string[] {
+  const paintLine = (line: string) => paintColumns(line, (column) => getShineColor(column, shineAt));
   return fitsWordmark()
-    ? WORDMARK.map((line) => `  ${gradient(line, shineAt)}`)
-    : [`  ${bold(gradient('◆ Documentation.AI', shineAt))}`];
+    ? WORDMARK.map((line) => `  ${paintLine(line)}`)
+    : [`  ${bold(paintLine('◆ Documentation.AI'))}`];
 }
 
 /** Shortens the home folder to `~`. */
@@ -103,11 +102,12 @@ export function renderPanel(rows: string[]): string {
 
   const edge = '─'.repeat(inner + 2);
   const last = inner + 3;
-  const side = (column: number) => paint('│', mix(AMBER, CORAL, column / last));
+  const getEdgeColor = (column: number) => mix(AMBER, BRAND, column / last);
+  const side = (column: number) => paint('│', getEdgeColor(column));
   return [
-    `  ${gradient(`╭${edge}╮`)}`,
+    `  ${paintColumns(`╭${edge}╮`, getEdgeColor)}`,
     ...rows.map((row) => `  ${side(0)} ${row}${' '.repeat(inner - widthOf(row))} ${side(last)}`),
-    `  ${gradient(`╰${edge}╯`)}`,
+    `  ${paintColumns(`╰${edge}╯`, getEdgeColor)}`,
   ].join('\n');
 }
 

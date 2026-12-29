@@ -1,6 +1,6 @@
-import { navigationPages, normalizePath } from '../broken-links/buildLookup.js';
 import { isMarkdownFile, listWorkspaceFiles } from '../utils/workspace-files.js';
 import { toNavPath } from '../validate/navigation.visitor.js';
+import { listNavigationPages, normalizePath } from './navigation-pages.js';
 
 const SNIPPET_FILE_RE = /^snippets\/.*\.(?:mdx|md)$/i;
 
@@ -55,18 +55,14 @@ export function resolvePublishedWorkspaceFiles(
     pageFiles.push({ relPath: resolvedFile, pagePath: normalizePath(pagePath) });
   };
 
-  for (const page of navigationPages(config)) {
+  for (const page of listNavigationPages(config)) {
     addPageEntry(page.filePath, page.pagePath);
   }
 
   if (config && typeof config === 'object') {
     const initialRoute = (config as { initialRoute?: unknown }).initialRoute;
-    if (typeof initialRoute === 'string' && initialRoute.trim()) {
-      const cleanRoute = initialRoute.trim().replace(/^\/+|\/+$/g, '');
-      if (cleanRoute) {
-        addPageEntry(cleanRoute, cleanRoute);
-      }
-    }
+    const homePath = typeof initialRoute === 'string' ? normalizePath(initialRoute.trim()) : '';
+    if (homePath) addPageEntry(homePath, homePath);
   }
 
   pageFiles.sort((a, b) => a.relPath.localeCompare(b.relPath));

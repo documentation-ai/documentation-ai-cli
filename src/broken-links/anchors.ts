@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/link-check/anchors.ts.
 /**
  * The set of `#fragment` targets a page actually offers.
  *

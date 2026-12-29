@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/lint/runVale.ts.
 /**
  * Runs the Vale program on pages of a documentation and reads what it printed.
  *

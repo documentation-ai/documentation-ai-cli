@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/link-check/classifyLink.ts.
 /**
  * Decide what a link points at, before any lookup.
  *
@@ -10,7 +11,7 @@
  * it is removed there and nowhere else.
  */
 
-import { normalizePath } from './buildLookup.js';
+import { normalizePath } from '../helpers/navigation-pages.js';
 import type { IgnoredScheme, LinkLookup, LinkTarget } from './linkCheck.types.js';
 
 const IGNORED_SCHEMES = new Set<string>(['mailto', 'tel', 'javascript', 'data']);

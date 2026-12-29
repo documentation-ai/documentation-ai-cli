@@ -58,7 +58,7 @@ describe('update', () => {
     expect(readOutput(logSpy)).toContain('Updated from v0.1.0 to v0.2.0');
 
     runInstall.mockRejectedValueOnce(new Error('EACCES'));
-    expect(await runUpdateCommand({ ...options, runInstall })).toBe(1);
+    expect(await runUpdateCommand({ ...options, runInstall })).toBe(2);
     expect(readOutput(errorSpy)).toContain('npm install -g @documentation-ai/cli@latest');
   });
 

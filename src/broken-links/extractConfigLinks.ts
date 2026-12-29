@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/link-check/extractConfigLinks.ts.
 /**
  * Pull links out of documentation.json.
  *

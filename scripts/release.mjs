@@ -22,6 +22,7 @@ import { APP_DIR, PREVIEW_ARCHIVE, buildPreview } from './build-preview.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const NPM_PACKAGE_DIR = `${ROOT}.npm-package`;
+/** `private` is left out: it only stops a plain `npm publish`, which would skip the checks below. */
 const PUBLISHED_FIELDS = [
   'name',
   'version',
@@ -29,6 +30,7 @@ const PUBLISHED_FIELDS = [
   'keywords',
   'license',
   'homepage',
+  'repository',
   'bugs',
   'type',
   'bin',

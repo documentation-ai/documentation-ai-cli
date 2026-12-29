@@ -11,7 +11,7 @@ import {
   isIgnoredWorkspacePath,
   requestWorkspaceStatus,
   runDevCommand,
-  validateWorkspaceDirectory,
+  resolvePreviewDirectory,
   waitForServerHealth,
 } from '../commands/dev.js';
 import { findAvailablePort } from '../utils/port.js';
@@ -54,27 +54,27 @@ describe('dev helpers', () => {
 
   it('validates documentation.json existence and JSON shape', () => {
     const empty = makeTempDir('dai-docs-empty-');
-    expect(() => validateWorkspaceDirectory(empty)).toThrow(/No documentation\.json/);
+    expect(() => resolvePreviewDirectory(empty)).toThrow(/No documentation\.json/);
 
     const badJson = makeTempDir('dai-docs-bad-');
     writeFileSync(path.join(badJson, 'documentation.json'), '{ invalid', 'utf8');
-    expect(() => validateWorkspaceDirectory(badJson)).toThrow(/Invalid JSON/);
+    expect(() => resolvePreviewDirectory(badJson)).toThrow(/Invalid JSON/);
 
     const arrayJson = makeTempDir('dai-docs-arr-');
     writeFileSync(path.join(arrayJson, 'documentation.json'), '[]', 'utf8');
-    expect(() => validateWorkspaceDirectory(arrayJson)).toThrow(/JSON object/);
+    expect(() => resolvePreviewDirectory(arrayJson)).toThrow(/JSON object/);
 
     const valid = makeTempDir('dai-docs-ok-');
     writeFileSync(path.join(valid, 'documentation.json'), '{"name":"Docs"}', 'utf8');
-    expect(validateWorkspaceDirectory(valid).docsDir).toBe(path.resolve(valid));
+    expect(resolvePreviewDirectory(valid)).toBe(path.resolve(valid));
   });
 
-  it('returns exit code 1 when documentation.json is missing', async () => {
+  it('returns exit code 2 when documentation.json is missing', async () => {
     const empty = makeTempDir('dai-dev-missing-');
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const code = await runDevCommand(empty, { noOpen: true });
-      expect(code).toBe(1);
+      expect(code).toBe(2);
       expect(spy).toHaveBeenCalledWith(expect.stringContaining('documentation.json'));
     } finally {
       spy.mockRestore();

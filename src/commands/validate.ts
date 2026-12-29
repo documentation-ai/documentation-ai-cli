@@ -10,7 +10,7 @@ import { validateMdxFile } from '../validate/mdx.validator.js';
 import type { DocumentationConfig } from '../validate/navigation.types.js';
 import { validateConfig } from '../validate/navigation.validator.js';
 import { parseConfig } from '../validate/navigation.visitor.js';
-import type { ValidateResult, ValidationFinding } from '../validate/types.js';
+import type { ValidateResult, ValidationFinding } from '../validate/validate.types.js';
 
 export interface ValidateCommandOptions extends CheckCommandOptions {
   skipSpecs?: boolean;

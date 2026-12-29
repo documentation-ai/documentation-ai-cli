@@ -388,10 +388,10 @@ Link to anchors: [Expand](#details) [Update](#v12).
     expect(pageCode).toBe(0);
     const pageJson = JSON.parse(pageOut.logs.join('\n')) as {
       count: number;
-      matches: Array<{ source: string; line: number; raw: string }>;
+      places: Array<{ file: string; line: number; raw: string }>;
     };
     expect(pageJson.count).toBe(4);
-    expect(pageJson.matches.map((m) => `${m.source}:${m.line}`)).toEqual([
+    expect(pageJson.places.map((place) => `${place.file}:${place.line}`)).toEqual([
       'index.mdx:2',
       'index.mdx:3',
       'index.mdx:4',
@@ -407,6 +407,18 @@ Link to anchors: [Expand](#details) [Update](#v12).
     expect(anchorCode).toBe(0);
     expect(anchorOut.logs.join('\n')).toContain('index.mdx:3:');
     expect(anchorOut.logs.join('\n')).not.toContain('index.mdx:2:');
+  });
+
+  it('reads a page that starts with a byte order mark', async () => {
+    const dir = makeTempDir();
+    writeFiles(dir, {
+      'documentation.json': { name: 'Docs', navigation: { pages: [{ title: 'Home', path: 'index' }] } },
+      'index.mdx': '\uFEFF---\ntitle: Home\ndescription: Values < 10 and {braces}\n---\n\n[Missing](/nope)\n',
+    });
+    const out = captureOutput();
+    expect(await runBrokenLinksCommand(dir, { json: true, log: out.log, error: out.error })).toBe(1);
+    const report = JSON.parse(out.logs.join('\n')) as BrokenLinksReport;
+    expect(report.groups.map(({ reason, places }) => [reason, places[0].line])).toEqual([['page_not_found', 6]]);
   });
 
   it('handles external checks (404 broken, 403 unverified, --strict, HEAD->GET fallback, SSRF)', async () => {
@@ -574,7 +586,7 @@ Link to anchors: [Expand](#details) [Update](#v12).
     });
     expect(filteredCode).toBe(0);
     const filteredReport = JSON.parse(filteredOut.logs.join('\n')) as BrokenLinksReport;
-    expect(filteredReport.summary.checkedFiles).toBe(1);
+    expect(filteredReport.summary.filesChecked).toBe(1);
     expect(filteredReport.summary.byStatus.broken).toBe(0);
 
     // Traversal rejected with exit 2
@@ -586,16 +598,6 @@ Link to anchors: [Expand](#details) [Update](#v12).
     });
     expect(traversalCode).toBe(2);
     expect(traversalOut.errors.join('\n')).toMatch(/is outside/);
-
-    // Invalid format rejected with exit 2
-    const formatOut = captureOutput();
-    const formatCode = await runBrokenLinksCommand(dir, {
-      json: true,
-      format: 'text',
-      log: formatOut.log,
-      error: formatOut.error,
-    });
-    expect(formatCode).toBe(2);
 
     // Missing workspace rejected with exit 2
     const missingOut = captureOutput();

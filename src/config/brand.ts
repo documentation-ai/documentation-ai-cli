@@ -9,8 +9,8 @@ export const HOME_DIR_NAME = '.dai';
 
 export const ENV_KEYS = {
   home: 'DAI_HOME',
-  localClientPath: 'DAI_LOCAL_CLIENT_PATH',
-  disableAutoUpdate: 'DAI_DISABLE_AUTOUPDATE',
+  previewAppPath: 'DAI_PREVIEW_APP_PATH',
+  noUpdateCheck: 'DAI_NO_UPDATE_CHECK',
 } as const;
 
 declare const __CLI_VERSION__: string | undefined;
@@ -49,14 +49,14 @@ export function getSpecCacheDir(env: NodeJS.ProcessEnv = process.env): string {
   return path.join(getDaiHome(env), 'specs');
 }
 
-export function getLocalClientPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  const override = env[ENV_KEYS.localClientPath]?.trim();
+export function getPreviewAppPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const override = env[ENV_KEYS.previewAppPath]?.trim();
   return override || undefined;
 }
 
-export function isAutoUpdateDisabled(env: NodeJS.ProcessEnv = process.env): boolean {
+export function isUpdateCheckDisabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return (
-    env[ENV_KEYS.disableAutoUpdate] === '1' ||
+    env[ENV_KEYS.noUpdateCheck] === '1' ||
     env.DO_NOT_TRACK === '1' ||
     Boolean(env.CI)
   );

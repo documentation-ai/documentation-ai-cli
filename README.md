@@ -47,7 +47,7 @@ Edits to pages, `documentation.json`, API specs, CSS and JavaScript show in the 
 | `-p, --port <number>` | Port to use, or the next free one (default: 3000) |
 | `--host` | Let other devices on your network open the preview |
 | `--no-open` | Do not open the browser |
-| `--local-client <folder>` | Use a preview app you built yourself |
+| `--preview-app <folder>` | Use a preview app you built yourself |
 
 **Images and other media.** The preview shows media from your folder, but publishing does not upload it. Add media to your Media Library in Documentation.AI and use the link it gives you. The preview lists the files your live site would be missing.
 
@@ -62,7 +62,7 @@ They check the pages your site publishes: those in the navigation, hidden pages 
 | Option | Commands | Description |
 | --- | --- | --- |
 | `--files <paths>` | all | Only these files; repeat it or separate them with commas |
-| `--json` | all | Print the result as JSON (same as `--format json`) |
+| `--json` | all | Print the result as JSON |
 | `--strict` | `validate`, `broken-links` | Fail on warnings, or on links that could not be checked, too |
 | `--skip-specs` | `validate` | Do not check OpenAPI, AsyncAPI and GraphQL specs |
 | `--check-external` | `broken-links` | Also open links to other websites |
@@ -81,6 +81,8 @@ They check the pages your site publishes: those in the navigation, hidden pages 
 | `0` | Passed |
 | `1` | Found something to fix |
 | `2` | Could not run, such as a missing folder or an unknown option |
+
+With `--json`, every check prints `ok`, the `directory` it checked and a `summary`, and names a file as `file`. When it could not run, it prints `ok: false` and the `error`.
 
 ```sh
 npx @documentation-ai/cli validate --json
@@ -113,10 +115,14 @@ It leaves an existing connection as it is, and you sign in, or sign up, in the b
 | Variable | Description |
 | --- | --- |
 | `DAI_HOME` | Folder for the unpacked preview app and saved API specs (default: `~/.dai`) |
-| `DAI_LOCAL_CLIENT_PATH` | Same as `--local-client` |
-| `DAI_DISABLE_AUTOUPDATE` | Set to `1` to never look for a newer version |
+| `DAI_PREVIEW_APP_PATH` | Same as `--preview-app` |
+| `DAI_NO_UPDATE_CHECK` | Set to `1` to never look for a newer version, as `CI` and `DO_NOT_TRACK=1` do |
 | `DAI_VALE_PATH` | Vale program for `dai lint` to use |
 | `NO_COLOR` | Set to `1` for output without colour |
+
+## Contributing
+
+See [CONTRIBUTING.md](https://github.com/documentation-ai/documentation-ai-cli/blob/main/CONTRIBUTING.md).
 
 ## License
 

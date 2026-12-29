@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/link-check/externalCheck.ts.
 /**
  * SSRF-hardened external URL checker.
  *

@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/link-check/extractLinks.ts.
 /**
  * Pull every link and anchor target out of one MDX page using mdast so links
  * inside fenced blocks and inline code are never falsely reported.
@@ -8,6 +9,7 @@ import { visit } from 'unist-util-visit';
 import { toString } from 'mdast-util-to-string';
 
 import type { MdxConfig } from '../helpers/mdx-config.js';
+import { blankOutFrontmatter } from '../helpers/mdx-parser.js';
 import { parsePageSource } from '../helpers/page-source.js';
 import type { ExtractedLink, LinkKind } from './linkCheck.types.js';
 
@@ -47,23 +49,11 @@ const PARAM_FIELD_LOCATIONS = ['path', 'query', 'header', 'body'];
 /** JSX-authored headings, which rehype-slug slugs like markdown ones. */
 const JSX_HEADING = /^h[1-6]$/;
 
-const FRONTMATTER = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/;
 const SNIPPET_IMPORT = /^\s*import\s.+from\s+["']\/?snippets\//m;
-const NON_NEWLINE = /[^\n]/g;
 
 /** Detach a sliced string from the full page source to avoid retaining buffers. */
 function detach(value: string): string {
   return value.length < 13 ? value : Buffer.from(value).toString();
-}
-
-/**
- * Replace a leading frontmatter block with the same number of newlines so
- * reported line numbers continue to match the original file.
- */
-function blankFrontmatter(content: string): string {
-  const match = FRONTMATTER.exec(content);
-  if (!match) return content;
-  return match[0].replace(NON_NEWLINE, '') + content.slice(match[0].length);
 }
 
 /** The raw material `buildAnchorSet` turns into a page's `#fragment` targets. */
@@ -96,7 +86,7 @@ export function extractLinks(
   const explicitIds: string[] = [];
   let hasSnippets = false;
 
-  const tree = parsePageSource(blankFrontmatter(content), config);
+  const tree = parsePageSource(blankOutFrontmatter(content), config);
 
   const push = (
     raw: string,

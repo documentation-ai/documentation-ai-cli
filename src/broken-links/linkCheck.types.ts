@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/link-check/linkCheck.types.ts.
 /**
  * Shared vocabulary for the local broken link checker.
  *

@@ -7,8 +7,8 @@ import {
   runValidateCommand,
   type ValidateCommandOptions,
 } from '../commands/validate.js';
-import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK } from '../utils/workspace-files.js';
-import type { ValidateResult } from '../validate/types.js';
+import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK } from '../utils/exit-codes.js';
+import type { ValidateResult } from '../validate/validate.types.js';
 import { isPreviewBuilt, usePackagedPreview } from './packaged-preview.js';
 
 usePackagedPreview();
@@ -475,14 +475,6 @@ describe('dai validate', () => {
 
     const missingDir = await runJson(path.join(dir, 'does-not-exist'));
     expect(missingDir.code).toBe(EXIT_ERROR);
-
-    const conflicting = await runValidateCommand(dir, {
-      json: true,
-      format: 'text',
-      log: () => {},
-      error: () => {},
-    });
-    expect(conflicting).toBe(EXIT_ERROR);
   });
 
   it('treats warnings as failures when --strict is enabled', async () => {

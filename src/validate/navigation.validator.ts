@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/helpers/navigation/navigation.validator.ts.
 import path from 'node:path';
 
 import Ajv, { type ErrorObject } from 'ajv';
@@ -348,7 +349,7 @@ function validatePage(
         pointer: joinPointer(...pointerSegments(pointer), 'path'),
         code: 'path_invalid',
         message:
-          'Navigation paths are relative to the repository root, without a leading slash or ".."',
+          'Navigation paths are relative to the documentation root, without a leading slash or ".."',
       });
     }
   }

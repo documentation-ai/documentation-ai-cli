@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/helpers/mdx-config.ts.
 import remarkMath from 'remark-math';
 
 /**

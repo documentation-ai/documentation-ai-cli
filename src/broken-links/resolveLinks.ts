@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/link-check/resolveLinks.ts.
 /**
  * Decides which links are broken: pages and redirects at once, headings after every page has been read.
  */
@@ -5,9 +6,9 @@
 import path from 'node:path';
 
 import { leavesWorkspace, statConfinedFile } from '../utils/workspace-files.js';
-import { normalizePath } from './buildLookup.js';
+import { normalizePath } from '../helpers/navigation-pages.js';
 import { classifyLink, splitTarget } from './classifyLink.js';
-import { appendTo } from './collections.js';
+import { appendTo } from '../utils/collections.js';
 import { IMAGE_LINK_KINDS } from './linkCheck.types.js';
 import type { ExtractedLink, Finding, LinkLookup } from './linkCheck.types.js';
 import { decodeAddress, followRedirects, toPagePath } from './redirects.js';

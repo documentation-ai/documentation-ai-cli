@@ -1,4 +1,3 @@
-import { appendTo } from '../broken-links/collections.js';
 import { resolvePublishedWorkspaceFiles } from '../helpers/published-files.js';
 import type { LintFinding, LintSeverity, UnreadablePage } from '../lint/lint.types.js';
 import { lintPages } from '../lint/lintPages.js';
@@ -10,6 +9,7 @@ import {
   type CheckContext,
   type CheckOutcome,
 } from '../utils/check-command.js';
+import { appendTo } from '../utils/collections.js';
 import { formatCount, formatLocation, type ReportGroup } from '../utils/report.js';
 import type { Tone } from '../utils/terminal.js';
 
@@ -23,10 +23,9 @@ export interface LintJsonOutput {
   ok: boolean;
   directory: string;
   valeVersion: string;
-  pagesLinted: number;
-  findings: LintFinding[];
-  unreadablePages: UnreadablePage[];
-  summary: { errors: number; warnings: number; suggestions: number };
+  findings: Array<Omit<LintFinding, 'path'> & { file: string }>;
+  unreadablePages: Array<{ file: string; reason: string }>;
+  summary: { filesChecked: number; errorCount: number; warningCount: number; suggestionCount: number };
 }
 
 const SEVERITIES: LintSeverity[] = ['suggestion', 'warning', 'error'];
@@ -75,16 +74,20 @@ async function checkWriting({ docsDir, configText, selectedFiles }: CheckContext
   const report = await lintPages(docsDir, pagePaths, { offline: options.offline });
   const findings = report.findings.filter((finding) => getSeverityRank(finding) >= shownRank);
   const countFindings = (severity: LintSeverity) => findings.filter((finding) => finding.severity === severity).length;
-  const summary = { errors: countFindings('error'), warnings: countFindings('warning'), suggestions: countFindings('suggestion') };
+  const summary: LintJsonOutput['summary'] = {
+    filesChecked: report.pagesLinted,
+    errorCount: countFindings('error'),
+    warningCount: countFindings('warning'),
+    suggestionCount: countFindings('suggestion'),
+  };
 
   const isPassed = report.unreadablePages.length === 0 && !findings.some((finding) => getSeverityRank(finding) >= failOnRank);
   const payload: LintJsonOutput = {
     ok: isPassed,
     directory: docsDir,
     valeVersion: report.valeVersion,
-    pagesLinted: report.pagesLinted,
-    findings,
-    unreadablePages: report.unreadablePages,
+    findings: findings.map(({ path, ...finding }) => ({ file: path, ...finding })),
+    unreadablePages: report.unreadablePages.map(({ path, reason }) => ({ file: path, reason })),
     summary,
   };
   const versionNote =
@@ -94,10 +97,10 @@ async function checkWriting({ docsDir, configText, selectedFiles }: CheckContext
     payload,
     groups: toReportGroups(findings, report.unreadablePages),
     counts: [
-      { tone: 'error', count: summary.errors, label: 'error' },
+      { tone: 'error', count: summary.errorCount, label: 'error' },
       { tone: 'error', count: report.unreadablePages.length, label: 'unreadable page' },
-      { tone: 'warning', count: summary.warnings, label: 'warning' },
-      { tone: 'info', count: summary.suggestions, label: 'suggestion' },
+      { tone: 'warning', count: summary.warningCount, label: 'warning' },
+      { tone: 'info', count: summary.suggestionCount, label: 'suggestion' },
     ],
     successTitle: getSuccessTitle(findings.length, report.pagesLinted),
     scope: `${formatCount(report.pagesLinted, 'page')}, Vale ${report.valeVersion}${versionNote}`,

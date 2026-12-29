@@ -1,4 +1,4 @@
-import { PACKAGE_NAME, getCliVersion, isAutoUpdateDisabled } from '../config/brand.js';
+import { PACKAGE_NAME, getCliVersion, isUpdateCheckDisabled } from '../config/brand.js';
 
 const REGISTRY_TIMEOUT_MS = 2500;
 
@@ -40,7 +40,7 @@ export async function fetchLatestNpmVersion(fetchImpl: typeof fetch = fetch): Pr
 
 /** The newer version on npm, or null when this one is current or npm can't be reached. */
 export async function findNewerVersion(options: CheckUpdateOptions = {}): Promise<string | null> {
-  if (isAutoUpdateDisabled(options.env)) return null;
+  if (isUpdateCheckDisabled(options.env)) return null;
   try {
     const latestVersion = await fetchLatestNpmVersion(options.fetchImpl);
     return isNewerVersion(latestVersion, options.currentVersion ?? getCliVersion()) ? latestVersion : null;

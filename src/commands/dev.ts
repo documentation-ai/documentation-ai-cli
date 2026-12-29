@@ -1,6 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -9,6 +8,7 @@ import chokidar, { type FSWatcher } from 'chokidar';
 import { ensureClient } from '../client/client-manager.js';
 import { CLI_NAME, getCliVersion, getSpecCacheDir } from '../config/brand.js';
 import { getErrorMessage } from '../utils/errors.js';
+import { EXIT_ERROR, EXIT_OK } from '../utils/exit-codes.js';
 import { findNewerVersion } from '../utils/notifier.js';
 import { openBrowser, shouldOpenBrowser } from '../utils/open-browser.js';
 import { findAvailablePort } from '../utils/port.js';
@@ -20,12 +20,13 @@ import {
   printUpdateNotice,
 } from '../utils/preview-screen.js';
 import { dim, isInteractive, printError, withProgress } from '../utils/terminal.js';
+import { CONFIG_FILE, readConfinedText, resolveDocsDirectory } from '../utils/workspace-files.js';
 
 export interface DevCommandOptions {
   port?: number;
   host?: boolean;
   noOpen?: boolean;
-  localClient?: string;
+  previewAppPath?: string;
 }
 
 const DEFAULT_PORT = 3000;
@@ -57,35 +58,19 @@ export function isIgnoredWorkspacePath(relativePath: string): boolean {
   return IGNORED_PATH_RE.test(toPosixPath(relativePath));
 }
 
-export function validateWorkspaceDirectory(directory: string): {
-  docsDir: string;
-  configPath: string;
-} {
-  const docsDir = path.resolve(directory);
-  const configPath = path.join(docsDir, 'documentation.json');
-  if (!existsSync(configPath)) {
-    throw new Error(`No documentation.json found in ${docsDir}.`);
-  }
-
-  let raw: string;
+/** The folder to preview, once its documentation.json is known to be readable. */
+export function resolvePreviewDirectory(directory?: string): string {
+  const { docsDir, realDocsDir } = resolveDocsDirectory(directory);
+  let config: unknown;
   try {
-    raw = readFileSync(configPath, 'utf8');
-  } catch (err) {
-    throw new Error(`Unable to read ${configPath}: ${getErrorMessage(err)}`);
+    config = JSON.parse(readConfinedText(realDocsDir, CONFIG_FILE) ?? '');
+  } catch (error) {
+    throw new Error(`Invalid JSON in ${path.join(docsDir, CONFIG_FILE)}: ${getErrorMessage(error)}`);
   }
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (err) {
-    throw new Error(`Invalid JSON in ${configPath}: ${getErrorMessage(err)}`);
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    throw new Error(`${path.join(docsDir, CONFIG_FILE)} must be a JSON object.`);
   }
-
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`Invalid documentation.json in ${docsDir}: root value must be a JSON object.`);
-  }
-
-  return { docsDir, configPath };
+  return docsDir;
 }
 
 export async function waitForServerHealth(
@@ -348,12 +333,12 @@ export async function runDevCommand(
   let port: number;
   let server: PreviewServer;
   try {
-    ({ docsDir } = validateWorkspaceDirectory(directory ?? process.cwd()));
+    docsDir = resolvePreviewDirectory(directory);
     ({ port, server } = await withProgress(
       'Starting your preview',
       async () => {
         const [clientDir, availablePort] = await Promise.all([
-          ensureClient({ localClientPath: options.localClient }),
+          ensureClient({ previewAppPath: options.previewAppPath }),
           findAvailablePort(requestedPort, { host }),
         ]);
         const started = await startHealthyPreviewServer({ clientDir, docsDir, port: availablePort, host, token });
@@ -363,7 +348,7 @@ export async function runDevCommand(
     ));
   } catch (error) {
     printError(getErrorMessage(error));
-    return 1;
+    return EXIT_ERROR;
   }
 
   const localUrl = `http://localhost:${port}`;
@@ -402,7 +387,7 @@ export async function runDevCommand(
       await Promise.all([watcher.close(), terminateChild(server.child)]);
       resolve(exitCode);
     };
-    const quit = () => void shutDown(0);
+    const quit = () => void shutDown(EXIT_OK);
 
     const stopListening = hasKeyboard
       ? listenForKeys({ o: () => openBrowser(localUrl), c: () => console.clear(), q: quit, '\x03': quit })
@@ -413,7 +398,7 @@ export async function runDevCommand(
       if (isShuttingDown) return;
       printError(`The preview stopped unexpectedly. Run ${CLI_NAME} dev again.`);
       if (server.readErrorOutput()) console.error(server.readErrorOutput());
-      void shutDown(code || 1);
+      void shutDown(code || EXIT_ERROR);
     });
   });
 }

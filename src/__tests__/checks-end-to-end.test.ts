@@ -150,11 +150,11 @@ describe('thorough edge cases & adversarial verification', () => {
 
     const bOut = captureOutput();
     expect(await runBrokenLinksCommand(dir, { json: true, ...bOut })).toBe(0);
-    expect(bOut.parseJson<{ summary: { checkedFiles: number } }>().summary.checkedFiles).toBe(3); // documentation.json + intro + snippet
+    expect(bOut.parseJson<{ summary: { filesChecked: number } }>().summary.filesChecked).toBe(3); // documentation.json + intro + snippet
 
     const lOut = captureOutput();
     expect(await runLintCommand(dir, { json: true, failOn: 'warning', ...lOut })).toBe(0);
-    expect(lOut.parseJson<{ pagesLinted: number }>().pagesLinted).toBe(2); // intro + snippet
+    expect(lOut.parseJson<{ summary: { filesChecked: number } }>().summary.filesChecked).toBe(2); // intro + snippet
 
     // Explicit --files MUST check unlisted paste.mdx
     const vFile = captureOutput();
@@ -167,7 +167,7 @@ describe('thorough edge cases & adversarial verification', () => {
 
     const lFile = captureOutput();
     expect(await runLintCommand(dir, { files: ['paste.mdx'], failOn: 'warning', json: true, ...lFile })).toBe(1);
-    expect(lFile.parseJson<{ summary: { warnings: number } }>().summary.warnings).toBeGreaterThan(0);
+    expect(lFile.parseJson<{ summary: { warningCount: number } }>().summary.warningCount).toBeGreaterThan(0);
   }, 30_000);
 
   it('handles LaTeX math.latex true vs false and ignores currency prose', async () => {
@@ -444,8 +444,8 @@ describe('thorough edge cases & adversarial verification', () => {
     // Reverse lookup resolves redirect chain /hop1 -> /target
     const revOut = captureOutput();
     expect(await runBrokenLinksCommand(dir, { linksTo: '/target', json: true, ...revOut })).toBe(0);
-    const revJson = revOut.parseJson<{ matches: Array<{ raw: string }> }>();
-    expect(revJson.matches.some((m) => m.raw === '/hop1')).toBe(true);
+    const revJson = revOut.parseJson<{ places: Array<{ raw: string }> }>();
+    expect(revJson.places.some((m) => m.raw === '/hop1')).toBe(true);
   });
 
   it('blocks SSRF redirects to loopback, link-local, RFC1918, and IPv4-mapped IPv6 using real local HTTP servers', async () => {
@@ -640,12 +640,12 @@ describe('thorough edge cases & adversarial verification', () => {
     const out4 = captureOutput();
     expect(await runLintCommand(resilient, { json: true, failOn: 'warning', ...out4 })).toBe(1); // binary.mdx was not read
     const json4 = out4.parseJson<{
-      pagesLinted: number;
-      unreadablePages: Array<{ path: string }>;
+      summary: { filesChecked: number };
+      unreadablePages: Array<{ file: string }>;
       findings: Array<{ match: string }>;
     }>();
-    expect(json4.pagesLinted).toBe(1);
-    expect(json4.unreadablePages.some((p) => p.path === 'binary.mdx')).toBe(true);
+    expect(json4.summary.filesChecked).toBe(1);
+    expect(json4.unreadablePages.some((page) => page.file === 'binary.mdx')).toBe(true);
     expect(json4.findings.some((f) => f.match === 'Paperguide')).toBe(false);
   }, 30_000);
 });

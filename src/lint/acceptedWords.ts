@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/lint/acceptedWords.ts.
 import { readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { findFrontmatterClosingLine, opensWithFrontmatter } from '../helpers/mdx-parser.js';

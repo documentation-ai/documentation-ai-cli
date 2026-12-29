@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/helpers/navigation/navigation.visitor.ts.
 import { getErrorMessage } from '../utils/errors.js';
 import {
   CONTAINER_NAME_KEYS,

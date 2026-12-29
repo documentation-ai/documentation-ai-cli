@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/lint/lintPages.ts.
 import { isUtf8 } from 'node:buffer';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

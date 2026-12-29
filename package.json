@@ -10,7 +10,12 @@
     "documentation.ai"
   ],
   "license": "MIT",
+  "private": true,
   "homepage": "https://documentation.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/documentation-ai/documentation-ai-cli.git"
+  },
   "bugs": {
     "url": "https://documentation.ai/docs/help/contact-us",
     "email": "hello@documentation.ai"

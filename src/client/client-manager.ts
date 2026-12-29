@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
-import { getCliVersion, getClientRoot, getLocalClientPath } from '../config/brand.js';
+import { PACKAGE_NAME, getCliVersion, getClientRoot, getPreviewAppPath } from '../config/brand.js';
 import { getErrorMessage } from '../utils/errors.js';
 
 const execFileAsync = promisify(execFile);
@@ -25,7 +25,7 @@ const ABANDONED_UNPACK_AGE_MS = 60 * 60 * 1000;
 const UNUSED_CLIENT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface EnsureClientOptions {
-  localClientPath?: string;
+  previewAppPath?: string;
   archivePath?: string;
   cliVersion?: string;
   env?: NodeJS.ProcessEnv;
@@ -78,9 +78,9 @@ async function unpackClient(archivePath: string, clientDir: string): Promise<voi
  */
 export async function ensureClient(options: EnsureClientOptions = {}): Promise<string> {
   const env = options.env ?? process.env;
-  const localClientPath = options.localClientPath ?? getLocalClientPath(env);
-  if (localClientPath) {
-    const localDir = path.resolve(localClientPath);
+  const previewAppPath = options.previewAppPath ?? getPreviewAppPath(env);
+  if (previewAppPath) {
+    const localDir = path.resolve(previewAppPath);
     if (!hasServerEntry(localDir)) {
       throw new Error(`No preview app found at ${path.join(localDir, 'server.js')}.`);
     }
@@ -89,7 +89,7 @@ export async function ensureClient(options: EnsureClientOptions = {}): Promise<s
 
   const archivePath = options.archivePath ?? CLIENT_ARCHIVE_PATH;
   if (!existsSync(archivePath)) {
-    throw new Error('This installation is missing the preview app. Reinstall it, or build it with `npm run build:preview`.');
+    throw new Error(`This installation is missing the preview app. Reinstall it: npm install -g ${PACKAGE_NAME}@latest`);
   }
 
   // The size tells a rebuilt archive of the same version apart.

@@ -1,7 +1,6 @@
 import { aggregate, summarize, type FindingGroup, type ScanSummary } from '../broken-links/aggregate.js';
 import { buildAnchorSet } from '../broken-links/anchors.js';
-import { buildLookup, navigationPages } from '../broken-links/buildLookup.js';
-import { mergeInto } from '../broken-links/collections.js';
+import { buildLookup } from '../broken-links/buildLookup.js';
 import { checkUrls, externalFindings, type RoutableCheckFn } from '../broken-links/externalCheck.js';
 import { extractConfigLinks } from '../broken-links/extractConfigLinks.js';
 import { extractLinks } from '../broken-links/extractLinks.js';
@@ -10,6 +9,7 @@ import type { ExtractedLink, Finding, FindingReason, LinkLookup } from '../broke
 import { resolveAnchors, resolveLinks, resolveLocalAssets, type PendingAnchor } from '../broken-links/resolveLinks.js';
 import { generateApiPages } from '../helpers/api-pages.js';
 import { mdxConfigOf } from '../helpers/mdx-config.js';
+import { listNavigationPages } from '../helpers/navigation-pages.js';
 import { resolvePublishedWorkspaceFiles } from '../helpers/published-files.js';
 import {
   parseSiteConfig,
@@ -18,6 +18,7 @@ import {
   type CheckContext,
   type CheckOutcome,
 } from '../utils/check-command.js';
+import { mergeInto } from '../utils/collections.js';
 import { getErrorMessage } from '../utils/errors.js';
 import { formatCount, formatLocation, type ReportGroup, type ReportPlace } from '../utils/report.js';
 import { CONFIG_FILE, isMarkdownFile, readConfinedText } from '../utils/workspace-files.js';
@@ -33,10 +34,19 @@ export interface BrokenLinksCommandOptions extends CheckCommandOptions {
   routableCheck?: RoutableCheckFn;
 }
 
+/** Where a link is, in the `--json` output. */
+interface LinkPlace {
+  file: string;
+  line: number;
+  column: number;
+  raw: string;
+}
+
 export interface BrokenLinksReport {
   ok: boolean;
-  summary: ScanSummary & { checkedFiles: number; externalChecked: number; externalSkipped: number };
-  groups: FindingGroup[];
+  directory: string;
+  summary: ScanSummary & { filesChecked: number; externalChecked: number; externalSkipped: number };
+  groups: Array<Omit<FindingGroup, 'sources'> & { places: LinkPlace[] }>;
 }
 
 interface ScannedFile extends LinksOnPage {
@@ -81,7 +91,7 @@ const toFileFinding = (file: string, raw: string, reason: FindingReason, targetK
 async function scanSite({ docsDir, configText, selectedFiles }: CheckContext): Promise<SiteScan> {
   const config = parseSiteConfig(configText);
   const apiPages = await generateApiPages(docsDir, config);
-  const lookup = buildLookup(config, navigationPages(config), apiPages);
+  const lookup = buildLookup(config, listNavigationPages(config), apiPages);
   const { pageFiles, missingPages, snippetFiles } = resolvePublishedWorkspaceFiles(docsDir, config);
   const isSelected = (file: string) => selectedFiles === null || selectedFiles.has(file);
 
@@ -122,6 +132,8 @@ async function scanSite({ docsDir, configText, selectedFiles }: CheckContext): P
   return scan;
 }
 
+const toLinkPlace = ({ source, line, column, raw }: Pick<ExtractedLink, 'source' | 'line' | 'column' | 'raw'>): LinkPlace => ({ file: source, line, column, raw });
+
 const toReportPlace = ({ source, line, column, raw }: Pick<ExtractedLink, 'source' | 'line' | 'column' | 'raw'>): ReportPlace => ({
   location: formatLocation(source, line, column),
   text: raw,
@@ -155,13 +167,13 @@ function toReportGroups(groups: FindingGroup[]): ReportGroup[] {
   }));
 }
 
-function listLinksTo(target: string, { lookup, files, configLinks }: SiteScan): CheckOutcome {
+function listLinksTo(target: string, directory: string, { lookup, files, configLinks }: SiteScan): CheckOutcome {
   const matches = findLinksTo(target, [...files, { pagePath: '', links: configLinks }], lookup);
   const places = matches.map(toReportPlace);
   const title = matches.length === 0 ? `Nothing links to ${target}` : `${formatCount(matches.length, 'link')} to ${target}`;
   return {
     isPassed: true,
-    payload: { ok: true, target, count: matches.length, matches },
+    payload: { ok: true, directory, target, count: matches.length, places: matches.map(toLinkPlace) },
     groups: matches.length > 0 ? [{ tone: 'info', title, places }] : [],
     counts: [],
     successTitle: title,
@@ -174,7 +186,7 @@ async function checkLinks(context: CheckContext, options: BrokenLinksCommandOpti
   if (linksTo === '') throw new Error('--links-to needs a page, such as /guides/setup or /guides/setup#install.');
 
   const scan = await scanSite(context);
-  if (linksTo) return listLinksTo(linksTo, scan);
+  if (linksTo) return listLinksTo(linksTo, context.docsDir, scan);
 
   const findings: Finding[] = [...scan.pageFindings];
   const pendingAnchors: PendingAnchor[] = [];
@@ -197,13 +209,18 @@ async function checkLinks(context: CheckContext, options: BrokenLinksCommandOpti
   const groups = aggregate(findings);
   const summary: BrokenLinksReport['summary'] = {
     ...summarize(groups),
-    checkedFiles: scan.files.length + (context.selectedFiles === null || context.selectedFiles.has(CONFIG_FILE) ? 1 : 0),
+    filesChecked: scan.files.length + (context.selectedFiles === null || context.selectedFiles.has(CONFIG_FILE) ? 1 : 0),
     externalChecked,
     externalSkipped: externalUrls.size - externalChecked,
   };
   const { broken, unverified, not_checked: notChecked } = summary.byStatus;
   const isPassed = broken === 0 && !(options.strict && unverified > 0);
-  const report: BrokenLinksReport = { ok: isPassed, summary, groups };
+  const report: BrokenLinksReport = {
+    ok: isPassed,
+    directory: context.docsDir,
+    summary,
+    groups: groups.map(({ sources, ...group }) => ({ ...group, places: sources.map(toLinkPlace) })),
+  };
   const skippedNote = options.checkExternal || externalUrls.size === 0
     ? []
     : [`${formatCount(externalUrls.size, 'web link')} skipped (add --check-external)`];
@@ -216,7 +233,7 @@ async function checkLinks(context: CheckContext, options: BrokenLinksCommandOpti
       { tone: 'warning', count: unverified + notChecked, label: 'unchecked link' },
     ],
     successTitle: 'No broken links',
-    scope: [formatCount(summary.checkedFiles, 'file'), ...skippedNote].join(', '),
+    scope: [formatCount(summary.filesChecked, 'file'), ...skippedNote].join(', '),
   };
 }
 

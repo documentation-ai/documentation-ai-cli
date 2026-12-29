@@ -1,3 +1,4 @@
+// Ported from DocumentationAI-Backend/src/services/lint/defaultConfig.ts.
 /**
  * What a documentation is linted with when it has no `.vale.ini` of its own.
  *

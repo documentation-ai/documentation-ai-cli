@@ -1,5 +1,5 @@
 import { CONFIG_FILE, isWebAddress, leavesWorkspace, statConfinedFile } from '../utils/workspace-files.js';
-import type { ValidationFinding } from './types.js';
+import type { ValidationFinding } from './validate.types.js';
 
 const EXTERNAL_URL_RE = /^(?:https?:|data:|mailto:|tel:|\/\/)/i;
 const MEDIA_HINT = 'Publishing does not upload media. Add these files to your Media Library and use the links it gives you.';
@@ -13,7 +13,7 @@ const CUSTOM_ASSETS = [
 const LOGO_KEYS = ['logo', 'logo-light', 'logo-dark', 'logo-small-light', 'logo-small-dark'];
 
 /** The warning for an image, video or icon kept in the repository: a publish uploads text files only. */
-export function checkPublishedMedia(
+export function checkLocalMedia(
   url: string,
   place: Pick<ValidationFinding, 'file' | 'line' | 'pointer'>,
 ): ValidationFinding | null {
@@ -73,6 +73,6 @@ export function validateConfigMediaAssets(config: Record<string, unknown>): Vali
     ['/favicon/dark', favicon?.dark],
   ];
   return mediaSettings.flatMap(([pointer, value]) =>
-    typeof value === 'string' ? checkPublishedMedia(value, { file: CONFIG_FILE, pointer }) ?? [] : [],
+    typeof value === 'string' ? checkLocalMedia(value, { file: CONFIG_FILE, pointer }) ?? [] : [],
   );
 }

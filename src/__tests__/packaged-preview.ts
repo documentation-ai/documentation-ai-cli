@@ -17,11 +17,11 @@ export function usePackagedPreview(): void {
   const home = mkdtempSync(path.join(os.tmpdir(), 'dai-test-home-'));
   beforeAll(async () => {
     process.env.DAI_HOME = home;
-    process.env.DAI_LOCAL_CLIENT_PATH = await ensureClient({ archivePath: ARCHIVE_PATH });
+    process.env.DAI_PREVIEW_APP_PATH = await ensureClient({ archivePath: ARCHIVE_PATH });
   }, 60_000);
   afterAll(() => {
     delete process.env.DAI_HOME;
-    delete process.env.DAI_LOCAL_CLIENT_PATH;
+    delete process.env.DAI_PREVIEW_APP_PATH;
     rmSync(home, { recursive: true, force: true });
   });
 }

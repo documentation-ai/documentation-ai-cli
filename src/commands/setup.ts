@@ -5,7 +5,7 @@ import type { SetupOptions, SetupResult } from '../setup/setup.types.js';
 import { getErrorMessage } from '../utils/errors.js';
 import { TONE_SYMBOLS } from '../utils/report.js';
 import { bold, dim, tone, withProgress, wrapText, type Tone } from '../utils/terminal.js';
-import { EXIT_ERROR, EXIT_OK } from '../utils/workspace-files.js';
+import { EXIT_ERROR, EXIT_OK } from '../utils/exit-codes.js';
 
 /** Where a connected agent continues: it creates the site and writes the first page. */
 const SETUP_MESSAGE = 'Set up Documentation.AI for me. Follow the instructions at https://documentation.ai/docs/setup.md';

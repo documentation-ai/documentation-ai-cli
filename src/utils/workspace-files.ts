@@ -8,10 +8,6 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-export const EXIT_OK = 0;
-export const EXIT_FINDINGS = 1;
-export const EXIT_ERROR = 2;
-
 export const CONFIG_FILE = 'documentation.json';
 
 const SKIPPED_DIR_NAME = 'node_modules';
@@ -65,7 +61,9 @@ export function resolveDocsDirectory(directory?: string): ResolvedDocsDirectory 
   if (!docsStat.isDirectory()) throw new Error(`Not a directory: ${docsDir}`);
 
   const realDocsDir = realpathSync(docsDir);
-  if (!existsSync(path.join(realDocsDir, CONFIG_FILE))) throw new Error(`No ${CONFIG_FILE} found in ${docsDir}`);
+  if (!existsSync(path.join(realDocsDir, CONFIG_FILE))) {
+    throw new Error(`No ${CONFIG_FILE} found in ${docsDir}. Run this in the folder that has it, or name that folder after the command.`);
+  }
   if (!statConfinedFile(realDocsDir, CONFIG_FILE)?.isFile()) throw new Error(`${CONFIG_FILE} must be a file inside ${docsDir}`);
   return { docsDir, realDocsDir };
 }

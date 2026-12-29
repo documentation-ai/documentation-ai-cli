@@ -1,18 +1,17 @@
 import type { DocumentationConfig } from '../validate/navigation.types.js';
 import { parseConfig } from '../validate/navigation.visitor.js';
 import { getErrorMessage } from './errors.js';
+import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK } from './exit-codes.js';
 import { renderReport, type ReportCount, type ReportGroup } from './report.js';
 import { printError, withProgress } from './terminal.js';
-import { CONFIG_FILE, EXIT_ERROR, EXIT_FINDINGS, EXIT_OK, parseFilesFlag, readConfinedText, resolveDocsDirectory } from './workspace-files.js';
+import { CONFIG_FILE, parseFilesFlag, readConfinedText, resolveDocsDirectory } from './workspace-files.js';
 
-const OUTPUT_FORMATS = ['text', 'json'];
 /** The exit code a shell expects from a program that each signal stopped. */
 const SIGNAL_EXIT_CODES = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 } as const;
 
 /** What `validate`, `broken-links` and `lint` have in common. */
 export interface CheckCommandOptions {
   files?: string | string[];
-  format?: string;
   json?: boolean;
   log?: (message: string) => void;
   error?: (message: string) => void;
@@ -43,7 +42,7 @@ export function parseSiteConfig(configText: string): DocumentationConfig {
   try {
     return parseConfig(configText);
   } catch {
-    throw new Error('documentation.json can not be read. Run `dai validate` to see why.');
+    throw new Error('documentation.json could not be read. Run `dai validate` to see why.');
   }
 }
 
@@ -72,15 +71,10 @@ export async function runCheckCommand(
   check: (context: CheckContext) => Promise<CheckOutcome>,
 ): Promise<number> {
   const log = options.log ?? ((message: string) => console.log(message));
-  const isJson = Boolean(options.json) || options.format === 'json';
+  const isJson = Boolean(options.json);
   const printJson = (payload: object) => log(JSON.stringify(payload, null, 2));
   for (const signal of SIGNALS) process.once(signal, exitOnSignal);
   try {
-    if (options.format !== undefined && !OUTPUT_FORMATS.includes(options.format)) {
-      throw new Error(`Invalid --format "${options.format}". Use text or json.`);
-    }
-    if (options.json && options.format === 'text') throw new Error('Use --json or --format text, not both.');
-
     const context = readCheckContext(directory, options.files);
     const outcome = await (isJson ? check(context) : withProgress(progressLabel, () => check(context)));
     if (isJson) printJson(outcome.payload);
