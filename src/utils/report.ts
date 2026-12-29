@@ -29,6 +29,17 @@ export interface ReportCount {
   label: string;
 }
 
+export interface Report {
+  isPassed: boolean;
+  groups: ReportGroup[];
+  counts: ReportCount[];
+  successTitle: string;
+  /** Shown when the check fails without an error, because an option such as `--strict` asked for that. */
+  strictFailureTitle?: string;
+  /** What was checked, such as "48 files". */
+  scope: string;
+}
+
 export const formatCount = (count: number, label: string): string =>
   `${count.toLocaleString('en-US')} ${label}${count === 1 ? '' : 's'}`;
 
@@ -54,11 +65,13 @@ function renderGroup({ tone: groupTone, title, note, detail, places, hiddenPlace
 }
 
 /** The problems, then how it went: framed on a terminal, one line elsewhere. */
-export function renderReport(groups: ReportGroup[], counts: ReportCount[], successTitle: string, scope: string): string {
+export function renderReport({ isPassed, groups, counts, successTitle, strictFailureTitle, scope }: Report): string {
   const found = counts.filter(({ count }) => count > 0);
   const outcome = found.map(({ tone: countTone, count, label }) => tone(`${TONE_SYMBOLS[countTone]} ${formatCount(count, label)}`, countTone));
-  if (!found.some(({ tone: countTone }) => countTone === 'error')) {
+  if (isPassed) {
     outcome.unshift(`${tone(TONE_SYMBOLS.success, 'success')} ${bold(successTitle)}`);
+  } else if (strictFailureTitle && !found.some(({ tone: countTone }) => countTone === 'error')) {
+    outcome.unshift(`${tone(TONE_SYMBOLS.error, 'error')} ${bold(strictFailureTitle)}`);
   }
   const separator = dim('  ·  ');
   const summary = isInteractive

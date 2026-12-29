@@ -103,6 +103,7 @@ async function checkWriting({ docsDir, configText, selectedFiles }: CheckContext
       { tone: 'info', count: summary.suggestionCount, label: 'suggestion' },
     ],
     successTitle: getSuccessTitle(findings.length, report.pagesLinted),
+    strictFailureTitle: `Findings fail with --fail-on ${options.failOn}`,
     scope: `${formatCount(report.pagesLinted, 'page')}, Vale ${report.valeVersion}${versionNote}`,
   };
 }

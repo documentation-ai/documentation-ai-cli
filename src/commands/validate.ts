@@ -131,6 +131,7 @@ async function checkSite(context: CheckContext, { skipSpecs = false, strict }: V
       { tone: 'warning', count: warnings.length, label: 'warning' },
     ],
     successTitle: 'Ready to publish',
+    strictFailureTitle: 'Warnings fail with --strict',
     scope: [formatCount(result.summary.filesChecked, 'file'), ...(specsChecked ? [formatCount(specsChecked, 'API spec')] : [])].join(', '),
   };
 }

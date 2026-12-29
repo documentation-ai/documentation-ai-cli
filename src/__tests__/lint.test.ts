@@ -119,6 +119,11 @@ describe('dai lint command', () => {
     const payload = out.json();
     expect(payload.ok).toBe(false);
     expect(payload.summary.warningCount).toBeGreaterThan(0);
+
+    const printed = captureOutput();
+    await runLintCommand(docsDir, { failOn: 'warning', log: printed.log, error: printed.error });
+    expect(printed.logs.join('\n')).toContain('✖ Findings fail with --fail-on warning');
+    expect(printed.logs.join('\n')).not.toContain('✔');
   });
 
   it('sorts findings deterministically by file, line, column, and rule', async () => {

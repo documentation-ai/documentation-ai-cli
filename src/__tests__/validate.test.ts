@@ -493,5 +493,10 @@ describe('dai validate', () => {
     const strict = await runJson(dir, { strict: true });
     expect(strict.code).toBe(EXIT_FINDINGS);
     expect(strict.result?.ok).toBe(false);
+
+    const printed: string[] = [];
+    await runValidateCommand(dir, { strict: true, log: (msg) => printed.push(msg) });
+    expect(printed.join('\n')).toContain('Warnings fail with --strict');
+    expect(printed.join('\n')).not.toContain('Ready to publish');
   });
 });

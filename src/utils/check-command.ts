@@ -2,7 +2,7 @@ import type { DocumentationConfig } from '../validate/navigation.types.js';
 import { parseConfig } from '../validate/navigation.visitor.js';
 import { getErrorMessage } from './errors.js';
 import { EXIT_ERROR, EXIT_FINDINGS, EXIT_OK } from './exit-codes.js';
-import { renderReport, type ReportCount, type ReportGroup } from './report.js';
+import { renderReport, type Report } from './report.js';
 import { printError, withProgress } from './terminal.js';
 import { CONFIG_FILE, parseFilesFlag, readConfinedText, resolveDocsDirectory } from './workspace-files.js';
 
@@ -26,15 +26,9 @@ export interface CheckContext {
   selectedFiles: Set<string> | null;
 }
 
-export interface CheckOutcome {
-  isPassed: boolean;
+export interface CheckOutcome extends Report {
   /** What `--json` prints. */
   payload: object;
-  groups: ReportGroup[];
-  counts: ReportCount[];
-  successTitle: string;
-  /** What was checked, such as "48 files". */
-  scope: string;
 }
 
 /** Reads documentation.json for a check that can't do without it. */
@@ -78,7 +72,7 @@ export async function runCheckCommand(
     const context = readCheckContext(directory, options.files);
     const outcome = await (isJson ? check(context) : withProgress(progressLabel, () => check(context)));
     if (isJson) printJson(outcome.payload);
-    else log(renderReport(outcome.groups, outcome.counts, outcome.successTitle, outcome.scope));
+    else log(renderReport(outcome));
     return outcome.isPassed ? EXIT_OK : EXIT_FINDINGS;
   } catch (error) {
     const message = getErrorMessage(error);
