@@ -1,0 +1,9 @@
+node_modules/
+dist/
+# What the release script hands to npm, rebuilt on every release.
+.npm-package/
+*.log
+.DS_Store
+.env.local
+# The preview app, packed by the App repository (npm run build:preview).
+preview/
